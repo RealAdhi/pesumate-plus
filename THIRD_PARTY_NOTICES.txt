@@ -1,0 +1,9 @@
+PESUmate+ is based on PESUmate by Mohit Paddhariya (MIT License, see LICENSE).
+
+Bundled third-party software:
+
+- pdf-lib 1.17.1 (MIT) - Copyright (c) 2019 Andrew Dillon. https://github.com/Hopding/pdf-lib
+  Includes pako (MIT) - Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn.
+- fflate 0.8.3 (MIT) - Copyright (c) 2023 Arjun Barrett. https://github.com/101arrowz/fflate
+
+Full license texts are included at the end of the bundled files and in each project's repository.
