@@ -242,7 +242,7 @@
               var cd = contentDisposition;
               if (cd) {
                 var m = cd.match(/filename\*?=(?:UTF-8''|["']?)([^;"'\n]+)/i);
-                if (m) filename = decodeURIComponent(m[1].trim());
+                if (m) { try { filename = decodeURIComponent(m[1].trim()); } catch (e) { filename = m[1].trim(); } }
               }
               if (!filename) {
                 filename = item.title.replace(/[/\\:*?"<>|]/g, '_');
