@@ -239,6 +239,8 @@ export function createPanel(runner) {
       setProgress(null);
       const lines = result.saved.map((o) => '✓ ' + o.name + (o.size ? ' (' + formatSize(o.size) + ')' : ''));
       if (result.problems && result.problems.length) lines.push(result.problems.length + ' file(s) need attention - see list');
+      if (result.relay) lines.push('(files were fetched through the page - direct download was refused)');
+      if (result.saved.length) lines.push('Saved to Downloads/PESUmate/' + base.replace(/[<>:"/\\|?*]/g, '_'));
       summary.textContent = lines.join('\n') || 'Nothing was saved';
       summary.hidden = false;
       setStatus(result.saved.length ? 'Done · export again any time' : 'No output produced', result.saved.length ? '' : 'error');

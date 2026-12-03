@@ -34,17 +34,21 @@ const common = {
 export const entries = [
   { in: 'content/main.js', out: 'content.js', format: 'iife' },
   { in: 'background/sw.js', out: 'sw.js', format: 'esm' },
-  { in: 'engine/phase0.js', out: 'engine.js', format: 'iife' },
+  { in: 'offscreen/offscreen.js', out: 'offscreen.js', format: 'esm' },
 ];
 
 for (const e of entries) {
   await build({ ...common, entryPoints: [join(src, e.in)], outfile: join(dist, e.out), format: e.format });
 }
 
-for (const f of ['manifest.json', 'rules.json', 'popup.html', 'popup.js', 'content/tab.css']) {
+for (const f of ['manifest.json', 'rules.json', 'popup.html', 'popup.js', 'content/tab.css', 'offscreen/offscreen.html']) {
   cpSync(join(src, f), join(dist, f.split('/').pop()));
 }
 cpSync(join(root, 'icons'), join(dist, 'icons'), { recursive: true });
+// pdf.js (Apache-2.0): loaded lazily by the offscreen document, only for text extraction.
+mkdirSync(join(dist, 'pdfjs'));
+const pdfjs = join(root, 'node_modules', 'pdfjs-dist');
+for (const f of ['build/pdf.min.mjs', 'build/pdf.worker.min.mjs', 'LICENSE']) cpSync(join(pdfjs, f), join(dist, 'pdfjs', f.split('/').pop()));
 cpSync(join(root, 'LICENSE'), join(dist, 'LICENSE'));
 writeFileSync(join(dist, 'THIRD_PARTY_NOTICES.txt'), readFileSync(join(root, 'THIRD_PARTY_NOTICES.txt')));
 
