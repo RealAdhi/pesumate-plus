@@ -121,3 +121,12 @@ export** — that is our differentiation; (4) consider Firefox support (MV3 on F
   https://sfscon.it/wp-content/uploads/2024/11/17307577791742024-11-08-Moritz-Duge-Allotropia-LibreOffice-JavaScript-WebWidget-SFSCON-2024.pdf ;
   https://www.theregister.com/2025/02/13/libreoffice_wasm_zetaoffice/
 - PPTX canvas viewer: https://github.com/gptsci/pptxviewjs
+
+## 8. Dependencies in use (V2)
+| Package | Version | License | Where | Size in dist |
+|---|---|---|---|---|
+| pdf-lib | 1.17.1 | MIT | engine (merge, outline, simplified pages) | ~430 KB min (with pako) |
+| fflate | 0.8.3 | MIT | engine (ZIP write, PPTX/DOCX read) | ~10-30 KB (tree-shaken) |
+| esbuild | 0.28.2 | MIT | dev only (build) | - |
+| linkedom | 0.18.15 | ISC | dev only (scraper tests) | - |
+| JSZip | 3.10.1 | MIT/GPLv3 | **removed** in V2 (replaced by fflate) | - |

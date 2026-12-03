@@ -13,10 +13,14 @@ output formats, client-side PPTX conversion, and the bug fixes listed in `memory
 - `memory/QUESTIONS.md` — open decisions; don't assume answers.
 
 ## Layout
-- `manifest.json`, `rules.json` (DNR CORS rule), `content.js` (all logic, MAIN world, uses the
-  page's jQuery), `panel.css`, `popup.html`, `lib/` (pdf-lib 1.17.1, JSZip 3.10.1).
-- `scripts/test-*.mjs` — Node self-tests: `node scripts/test-errmsg.mjs && node scripts/test-scrape.mjs`.
+- `src/manifest.json`, `src/rules.json` (DNR CORS rule, scoped to pesuacademy initiators),
+  `src/content/` (ISOLATED-world content script, shadow-DOM panel, no jQuery), `src/core/`
+  (scrape, names, sniff, net - pure, unit-tested), `src/engine/` (pdf-lib/fflate work),
+  `src/background/` (service worker). `npm run build` → `dist/` (load this unpacked).
+- Tests: `npm test` (unit, `test/*.test.mjs`), `npm run e2e` (Playwright + offline fixture site in
+  `test/e2e/`, fixtures in `test/fixtures/`, regenerate binaries with `scripts/make-fixtures.py`).
 - `archives/core.js` — legacy console script that loads from a CDN; reference only, never ship it.
+- `memory/DECISIONS.md` — owner decisions (P1-P7).
 
 ## Rules
 1. **Credit and license:** keep `LICENSE` (MIT, © Mohit Paddhariya) and the "About this fork"
@@ -39,7 +43,7 @@ output formats, client-side PPTX conversion, and the bug fixes listed in `memory
    §5; prefer the narrowest host/initiator scope.
 8. **Be gentle with PESU servers:** bounded concurrency (≤4), timeouts, backoff; never hit admin
    endpoints (`/Academy/a/i/*` returns 403 for students).
-9. **Scraper changes** must update the fixtures/tests in `scripts/test-scrape.mjs`.
+9. **Scraper changes** must update the fixtures/tests in `test/scrape.test.mjs` and `test/fixtures/site.mjs`.
 10. Keep `memory/` up to date: mark bugs fixed with the commit hash, add new findings, log live
     test results as `memory/TEST-RESULTS-<date>.md`.
 

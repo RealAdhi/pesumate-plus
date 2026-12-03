@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "PESUmate+",
+  "version": "2.0.0",
+  "description": "Unofficial. Export a PESU Academy course unit: merged PDF, organised ZIP. Runs in your browser.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["declarativeNetRequest", "scripting"],
+  "host_permissions": [
+    "https://www.pesuacademy.com/*",
+    "https://files.pesuacademy.com/*"
+  ],
+  "background": { "service_worker": "sw.js" },
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "cors_rules", "enabled": true, "path": "rules.json" }]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.pesuacademy.com/Academy/*"],
+      "js": ["content.js"],
+      "css": ["tab.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_popup": "popup.html"
+  }
+}
