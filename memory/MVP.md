@@ -1,4 +1,9 @@
-# MVP — proposed V2 scope (phased)
+# MVP — V2 scope (phased)
+
+Status 2026-12-03: Phase 0 merged (PR #1), Phase 1 in PR `v2-phase1`. Scope adjusted by
+`DECISIONS.md`: whole unit only (no multi-unit/course), formats PDF/ZIP/MD/TXT/DOCX, no folder
+export mode (outputs go to `Downloads/PESUmate/<name>/`), no persisted list cache yet (in-memory
+per tab), content types beyond Slides opt-in until T-07.
 
 Goal: the fastest, most reliable way for a PES student to turn a unit (or a whole course) into
 **one clean study file**, fully client-side. Ship small, verify on the live site after each phase

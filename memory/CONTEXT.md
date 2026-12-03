@@ -102,3 +102,20 @@ the server, but that is a different parameter. Verify in TEST-PLAN T-07.
 PESU-MAX (Chrome, ~3,000 users, 5.0★, v5.0.2 Nov 2026: parallel slide download + attendance /
 SGPA / CGPA), PESU Academy Slide Downloader (Firefox, Yaashvin S V, v1.0, All Rights Reserved,
 PDF merge + PPTX, `PESU_Slides` folder, dedupe).
+
+## 6. V2 architecture (pesumate-plus, 2026-12-03)
+```
+PESU page ── content.js (ISOLATED, ~27 KB): tab + shadow-DOM panel, DOM scrape, scan calls (CSRF)
+   │ runtime.sendMessage(pm:export {items, outputs})          ▲ tabs.sendMessage(pm:event progress/item/done)
+   ▼                                                          │
+sw.js (stateless relay, validates URLs) ── chrome.downloads ── Downloads/PESUmate/<Course - Unit>/
+   │ creates on demand
+   ▼
+offscreen.html/js: fetch files (credentials: include, pool 3, timeout/retry/cancel)
+   → sniff → PPTX/DOCX parser, pdf.js text (lazy) → merged PDF (pdf-lib), ZIP (fflate), MD, TXT, DOCX
+   ↳ fallback: if the site answers extension requests with the login page, the content script
+     fetches in the page origin and streams bytes back (pm:relay-fetch / pm:relay-chunk)
+```
+Unknowns that only a live test can settle: whether PESU sends the session cookie to extension-origin
+requests (offline fixture with a SameSite-default cookie: yes), course-title selector, the content
+type ids (T-07), real file sizes/timings.
