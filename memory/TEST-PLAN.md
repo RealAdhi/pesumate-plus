@@ -6,8 +6,9 @@ new file `memory/TEST-RESULTS-<date>.md` (never commit personal data: no SRN, na
 redact UUIDs if unsure).
 
 ## Setup (once per session)
-1. `chrome://extensions` → Developer mode ON → **Load unpacked** → select `/home/user/pesumate-plus`
-   (or the local clone). Note the version shown on the card.
+1. In the clone: `npm ci && npm run build`. Then `chrome://extensions` → Developer mode ON →
+   **Load unpacked** → select the `dist/` folder (not the repo root). Note the version on the card.
+   Remove/disable the old v1 PESUmate first so two panels don't fight.
 2. Log in at https://www.pesuacademy.com/Academy/ normally (the owner types the password; the assistant
    never handles credentials).
 3. Open DevTools (F12) → Console → filter `[PESUmate]`. Keep the Network tab open, filter

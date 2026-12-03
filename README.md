@@ -3,114 +3,41 @@
 > **pesumate-plus** is a private fork of [PESUmate](https://github.com/mohitpaddhariya/PESUmate)
 > by **Mohit Paddhariya**, released under the MIT License (see [LICENSE](LICENSE)).
 > All original code, design and credit belong to the upstream author and contributors;
-> upstream history is preserved in this repository. This fork is working toward a V2
-> (more output formats, PPTX conversion, fixes). Planning notes live in [`memory/`](memory/).
+> upstream history is preserved in this repository. This fork is V2
+> (more output formats, PPTX conversion, fixes) and is developed separately from upstream. Planning notes live in [`memory/`](memory/).
 
-# PESUmate
+# PESUmate+
 
-A Chrome extension that adds bulk slide downloading to [PESU Academy](https://www.pesuacademy.com/Academy/). Merge all PDFs into one file, zip all PPTX files, or download individually — right from the course page.
+Unofficial Chrome extension for [PESU Academy](https://www.pesuacademy.com/Academy/). Not affiliated
+with PES University. On a course page it adds a **PESUmate** tab next to the unit tabs; the panel
+lists every file of the active unit and exports the whole unit in one go.
 
 ## Features
+- One click per unit: **merged PDF** and an **organised ZIP** of the original files
+  (`NN - Class/file.ext`), every file accounted for (nothing silently dropped).
+- Parallel, polite downloads (3 at a time) with timeouts, retries and a Cancel button.
+- Correct file names and extensions (read from the server and from the file bytes).
+- Per-file download buttons, select/deselect files, editable output name (course + unit).
+- Optional extra content types (Notes, Question bank, ...) - experimental until verified.
+- Works after the site swaps units/courses without a reload.
 
-- **PESUmate tab** — appears alongside your course unit tabs
-- **PDF merge** — all PDF slides combined into a single file via pdf-lib
-- **PPTX ZIP** — PowerPoint files bundled into one ZIP via JSZip
-- **Individual downloads** — click any file to download it separately
-- **Caching** — switching between unit tabs is instant after the first fetch
-- **Auto-detect** — panel updates automatically when you switch unit tabs
-- **Progress tracking** — visual progress bar while scanning and downloading
+## Install (load unpacked)
+1. `npm ci && npm run build` (Node 20+). This creates `dist/` with only the runtime files.
+2. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → select `dist/`.
+3. Open a course on PESU Academy → Course Units → click the **PESUmate** tab.
 
-## Installation
-
-### From source (developer mode)
-
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/mohitpaddhariya/PESUmate.git
-   ```
-2. Open Chrome and navigate to `chrome://extensions`
-3. Enable **Developer mode** (toggle in the top-right corner)
-4. Click **Load unpacked** and select the `PESUmate` folder
-5. The extension icon appears in your toolbar
-
-### Prerequisites
-
-- Google Chrome (or any Chromium-based browser)
-- A valid PESU Academy student account
-
-## Usage
-
-1. Log in to [PESU Academy](https://www.pesuacademy.com/Academy/)
-2. Navigate to **My Courses → [Your Subject] → Course Units**
-3. Click the **PESUmate** tab that appears at the end of the unit tabs
-4. The download panel opens — click **Merge & Download** to get everything
-5. Or click individual files to download them one by one
-
-## How it works
-
-The extension injects a content script into PESU Academy pages. It uses the academy's internal APIs (the same ones the website uses) to discover all downloadable files for the active unit, then fetches and processes them client-side.
-
-| Step | What happens |
-|------|-------------|
-| 1 | Extracts the subject ID from the page DOM |
-| 2 | Fetches all units via `/a/i/getCourse/{subjectId}` |
-| 3 | Fetches classes for the active unit via `/a/i/getCourseClasses/{unitId}` |
-| 4 | Scans each class page for download links |
-| 5 | Merges PDFs / zips PPTX files client-side |
-
-All processing happens in your browser. No data is sent to any third-party server.
-
-## Project structure
-
-```
-PESUmate/
-├── manifest.json       # Chrome extension manifest (MV3)
-├── content.js          # Main content script — UI + fetch + merge logic
-├── panel.css           # Styles for the download panel
-├── popup.html          # Extension popup (toolbar icon click)
-├── lib/
-│   ├── pdf-lib.min.js  # PDF merging library (v1.17.1)
-│   └── jszip.min.js    # ZIP creation library (v3.10.1)
-├── icons/
-│   ├── icon16.png
-│   ├── icon48.png
-│   └── icon128.png
-├── LICENSE             # MIT License
-└── docs/
-    ├── CHANGELOG.md        # Release history
-    ├── CODE_OF_CONDUCT.md  # Community standards
-    ├── CONTRIBUTING.md     # Contribution guidelines
-    ├── DEVELOPER.md        # Technical architecture docs
-    └── SECURITY.md         # Security policy
-```
-
-## Tech stack
-
-- **Manifest V3** — Chrome extension platform
-- **pdf-lib** v1.17.1 — client-side PDF merging
-- **JSZip** v3.10.1 — client-side ZIP creation
-- **jQuery** — from PESU Academy's page (not bundled)
+## Development
+- `npm test` - unit tests (Node test runner) on fixtures in `test/fixtures/`.
+- `npm run e2e` - builds, loads `dist/` into Playwright Chromium and drives an offline copy of the
+  course page (`test/e2e/server.mjs`, HTTPS with a self-signed cert). `SHOTS=<dir>` saves screenshots.
+- `python3 scripts/make-fixtures.py` regenerates the synthetic PDF/PPTX/DOCX fixtures.
+- Source: `src/content/` (ISOLATED-world content script + shadow-DOM panel), `src/core/`
+  (scraping, naming, sniffing, networking), `src/engine/` (PDF/ZIP building), `src/background/`.
 
 ## Privacy
+Everything runs in your browser. The extension only talks to `www.pesuacademy.com` and
+`files.pesuacademy.com` using your existing session. No analytics, no third-party servers.
 
-PESUmate runs entirely in your browser. It does not:
-
-- Collect or transmit any personal data
-- Send analytics or telemetry
-- Communicate with any server other than `pesuacademy.com`
-- Store data beyond the current page session
-
-The extension only accesses `pesuacademy.com` using your existing session cookies.
-
-## License
-
-This project is licensed under the [MIT License](LICENSE). See [CONTRIBUTING](docs/CONTRIBUTING.md) to get involved.
-
-## Author
-
-**Mohit Paddhariya**
-
-## Acknowledgments
-
-- [pdf-lib](https://pdf-lib.js.org/) by Andrew Dillon
-- [JSZip](https://stuk.github.io/jszip/) by Stuart Knightley
+## License and credit
+MIT - see [LICENSE](LICENSE). Based on **PESUmate** by **Mohit Paddhariya**. Bundled libraries are
+listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) (pdf-lib, fflate).
