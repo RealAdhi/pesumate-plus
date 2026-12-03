@@ -43,6 +43,8 @@ export function startServer({ port = 0, requireCookie = true } = {}) {
   const log = [];
   const flakyHits = new Map();
   const byUuid = new Map(allFiles().map((f) => [f.uuid, f]));
+  // Switches for tests: reject requests from the extension origin; act logged out.
+  const options = { rejectExtension: false, loggedOut: false };
 
   const server = https.createServer(makeCert(dir), (req, res) => {
     const host = (req.headers.host || '').split(':')[0];
@@ -93,7 +95,8 @@ export function startServer({ port = 0, requireCookie = true } = {}) {
       const u = UNITS.find((x) => x.id === url.searchParams.get('unit'));
       return send(200, u ? renderClassList(u) : '', { 'Content-Type': 'text/html' });
     }
-    if (requireCookie && !hasSession) return send(200, LOGIN, { 'Content-Type': 'text/html' });
+    if ((requireCookie && !hasSession) || options.loggedOut) return send(200, LOGIN, { 'Content-Type': 'text/html' });
+    if (options.rejectExtension && req.headers['sec-fetch-site'] !== 'same-origin' && /referenceMeterials/.test(url.pathname)) return send(200, LOGIN, { 'Content-Type': 'text/html' });
 
     if (url.pathname === '/Academy/s/studentProfilePESUAdmin') {
       if (req.headers['x-csrf-token'] !== CSRF) return send(403, 'CSRF');
@@ -110,7 +113,7 @@ export function startServer({ port = 0, requireCookie = true } = {}) {
   });
 
   return new Promise((resolve) => {
-    server.listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port, log, flakyHits }));
+    server.listen(port, '127.0.0.1', () => resolve({ server, port: server.address().port, log, flakyHits, options }));
   });
 }
 
