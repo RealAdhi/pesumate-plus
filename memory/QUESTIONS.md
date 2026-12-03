@@ -1,5 +1,8 @@
 # QUESTIONS for the owner
 
+> Answered 2026-12-03 — see `DECISIONS.md` (P1-P7). Still open: Q3 default output (current
+> default: merged PDF + ZIP), Q5 default content types (Slides only until T-07), Q10 test courses.
+
 1. **Distribution:** Is pesumate-plus only for you (unpacked), for friends (shared zip), or a
    public Chrome Web Store release? This decides packaging, privacy policy, branding, and how
    much the bundle size matters.

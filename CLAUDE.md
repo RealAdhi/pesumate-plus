@@ -16,7 +16,8 @@ output formats, client-side PPTX conversion, and the bug fixes listed in `memory
 - `src/manifest.json`, `src/rules.json` (DNR CORS rule, scoped to pesuacademy initiators),
   `src/content/` (ISOLATED-world content script, shadow-DOM panel, no jQuery), `src/core/`
   (scrape, names, sniff, net - pure, unit-tested), `src/engine/` (pdf-lib/fflate work),
-  `src/background/` (service worker). `npm run build` → `dist/` (load this unpacked).
+  `src/background/sw.js` (stateless relay + chrome.downloads), `src/offscreen/` (runs
+  `src/engine/job.js`: download, convert, build outputs). `npm run build` → `dist/` (load unpacked).
 - Tests: `npm test` (unit, `test/*.test.mjs`), `npm run e2e` (Playwright + offline fixture site in
   `test/e2e/`, fixtures in `test/fixtures/`, regenerate binaries with `scripts/make-fixtures.py`).
 - `archives/core.js` — legacy console script that loads from a CDN; reference only, never ship it.
@@ -50,3 +51,6 @@ output formats, client-side PPTX conversion, and the bug fixes listed in `memory
 ## Fixes already made in this fork
 - `43b1d39`: popup version label (v1.0.0 → v1.1.0); guarded `decodeURIComponent` in the merge
   path's filename parsing (B07).
+- `d347ff8` (PR #1, V2 phase 0): build to `dist/`, ISOLATED-world content script, scoped DNR rule,
+  most AUDIT bugs (see AUDIT §0). Phase 1 (PR `v2-phase1`): offscreen engine, `chrome.downloads`,
+  merged PDF with contents/bookmarks, PPTX/DOCX → structured text, MD/TXT/DOCX outputs.

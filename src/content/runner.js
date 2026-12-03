@@ -1,88 +1,99 @@
-// Phase 0 runner: downloads in the content script (same origin as the site),
-// heavy libraries injected on demand by the service worker (P1).
-import { fetchWithRetry, runPool } from '../core/net.js';
-import { describeFile } from '../engine/files.js';
-import { PmError, errMsg } from '../core/errors.js';
-import { sanitizeFilename } from '../core/names.js';
+// Runner: hands jobs to the extension (service worker -> offscreen document)
+// and shows their progress. The page only does what needs the page: reading
+// the DOM and, as a fallback, fetching files with the site's own origin.
+import { fetchWithRetry } from '../core/net.js';
+import { OUTPUTS, FLAGS } from '../engine/options.js';
 
-function absolute(url) {
-  return url.startsWith('/') ? location.origin + url : url;
+const jobs = new Map(); // jobId -> {resolve, reject, onItem, onProgress}
+
+function newId() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
 
-async function ensureEngine() {
-  if (globalThis.PESUmateEngine) return globalThis.PESUmateEngine;
-  const r = await chrome.runtime.sendMessage({ type: 'pm:load-engine' });
-  if (!r || !r.ok || !globalThis.PESUmateEngine) throw new Error('Could not load the PDF/ZIP engine' + (r && r.error ? ': ' + r.error : ''));
-  return globalThis.PESUmateEngine;
+function bytesToB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
-function save(bytes, name, mime) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+// Relay fallback: fetch in the page origin (cookies + DNR CORS rule) and stream
+// the bytes to the offscreen document in 1 MB base64 chunks.
+async function relay(reqId, url) {
+  const send = (m) => chrome.runtime.sendMessage({ type: 'pm:relay-chunk', reqId, ...m }).catch(() => {});
+  try {
+    if (!/^\/Academy\//.test(url)) throw new Error('bad url');
+    const r = await fetchWithRetry(location.origin + url, { credentials: 'same-origin' });
+    const meta = { cd: r.contentDisposition, ct: r.contentType };
+    const CH = 1024 * 1024;
+    if (!r.bytes.length) return send({ meta, done: true });
+    for (let i = 0; i < r.bytes.length; i += CH) {
+      await send({ data: bytesToB64(r.bytes.subarray(i, i + CH)), meta: i === 0 ? meta : undefined, done: i + CH >= r.bytes.length });
+    }
+  } catch (e) {
+    send({ error: (e && e.message) || String(e), code: e && e.code });
+  }
 }
 
-async function download(item, signal, onProgress) {
-  return fetchWithRetry(absolute(item.url), { signal, credentials: 'same-origin', onProgress });
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg) return false;
+  if (msg.type === 'pm:relay-fetch') {
+    sendResponse({ ok: true });
+    relay(msg.reqId, msg.url);
+    return false;
+  }
+  if (msg.type !== 'pm:event') return false;
+  const j = jobs.get(msg.jobId);
+  if (!j) return false;
+  const ev = msg.event;
+  if (ev.type === 'item' && j.onItem) j.onItem(ev.uuid, ev.cls, ev.text);
+  else if (ev.type === 'progress' && j.onProgress) j.onProgress(ev.pct, ev.text);
+  else if (ev.type === 'done') { jobs.delete(msg.jobId); j.resolve(ev.result); }
+  else if (ev.type === 'error') {
+    jobs.delete(msg.jobId);
+    j.reject(Object.assign(new Error(ev.error), { code: ev.code, name: ev.code === 'AbortError' ? 'AbortError' : 'Error' }));
+  }
+  return false;
+});
+
+async function start(message, handlers) {
+  const jobId = newId();
+  const p = new Promise((resolve, reject) => jobs.set(jobId, { resolve, reject, ...handlers }));
+  let r;
+  try {
+    r = await chrome.runtime.sendMessage({ ...message, jobId });
+  } catch (e) {
+    r = { ok: false, error: e && e.message };
+  }
+  if (!r || !r.ok) {
+    jobs.delete(jobId);
+    throw new Error('Could not start: ' + ((r && r.error) || 'extension not responding - reload the page'));
+  }
+  return { jobId, promise: p };
 }
+
+const pick = (it) => ({ uuid: it.uuid, url: it.url, title: it.title, className: it.className, classIndex: it.classIndex, kind: it.kind });
 
 export const runner = {
-  outputs: [
-    { id: 'pdf', label: 'Merged PDF', default: true },
-    { id: 'zip', label: 'ZIP of originals', default: true },
-  ],
+  outputs: OUTPUTS,
+  flags: FLAGS,
   async downloadOne(item) {
-    const res = await download(item);
-    const f = describeFile({ ...item, classIndex: item.classIndex || 0 }, res, new Map());
-    if (f.type.kind === 'html') throw new PmError('login', 'Got a web page instead of a file - log in again?');
-    save(f.bytes, f.fileName, f.type.mime);
-    return { name: f.fileName };
+    const { promise } = await start({ type: 'pm:download-one', item: pick(item) }, {});
+    return promise;
   },
   async exportUnit(job) {
-    const { items, signal, onItem, onProgress } = job;
-    const engine = ensureEngine();
-    const used = new Map();
-    let done = 0;
-    const results = await runPool(items, 3, async (item) => {
-      onItem(item.uuid, 'busy', 'downloading…');
-      try {
-        const res = await download(item, signal, (got) => onItem(item.uuid, 'busy', Math.round(got / 1024) + ' KB'));
-        const f = describeFile(item, res, used);
-        if (f.type.kind === 'html') throw new PmError('login', 'got a web page, not a file (session expired?)');
-        onItem(item.uuid, 'busy', f.type.ext.toUpperCase() + ' · ready');
-        return f;
-      } catch (e) {
-        onItem(item.uuid, 'bad', errMsg(e));
-        throw e;
-      } finally {
-        done++;
-        onProgress((done / items.length) * 80, 'Downloaded ' + done + '/' + items.length);
-      }
-    }, signal);
-    const files = results.filter((r) => r.value).map((r) => r.value);
-    const problems = results.filter((r) => r.error).map((r) => r.error);
-    if (!files.length) throw new Error('No file could be downloaded' + (problems[0] ? ' (' + errMsg(problems[0]) + ')' : ''));
-    onProgress(85, 'Building outputs…');
-    const eng = await engine;
-    const out = await eng.build(files, { pdf: job.outputs.includes('pdf'), zip: job.outputs.includes('zip') });
-    if (signal.aborted) throw new PmError('cancelled', 'Cancelled');
-    const merged = new Map(out.report.map((r) => [r.file.uuid, r]));
-    for (const f of files) {
-      const r = merged.get(f.uuid);
-      if (r && r.status === 'merged') onItem(f.uuid, 'ok', r.pages + ' pg merged');
-      else if (r) { onItem(f.uuid, 'warn', r.reason); problems.push(r); }
-      else onItem(f.uuid, job.outputs.includes('zip') ? 'ok' : 'warn', job.outputs.includes('zip') ? f.type.ext.toUpperCase() + ' in ZIP' : f.type.ext.toUpperCase() + ' not merged');
+    const { jobId, promise } = await start(
+      {
+        type: 'pm:export',
+        job: { base: job.base, courseName: job.courseName, unitName: job.unitName, items: job.items.map(pick), outputs: job.outputs, flags: job.flags },
+      },
+      { onItem: job.onItem, onProgress: job.onProgress },
+    );
+    const onAbort = () => chrome.runtime.sendMessage({ type: 'pm:cancel', jobId }).catch(() => {});
+    job.signal.addEventListener('abort', onAbort, { once: true });
+    try {
+      return await promise;
+    } finally {
+      job.signal.removeEventListener('abort', onAbort);
     }
-    const saved = [];
-    const base = sanitizeFilename(job.base, 'PESUmate export', 100);
-    if (out.pdf) { save(out.pdf.bytes, base + ' - Merged.pdf', 'application/pdf'); saved.push({ name: base + ' - Merged.pdf', size: out.pdf.bytes.byteLength }); }
-    if (out.zip) { save(out.zip.bytes, base + ' - Files.zip', 'application/zip'); saved.push({ name: base + ' - Files.zip', size: out.zip.bytes.byteLength }); }
-    onProgress(100, 'Saved');
-    return { saved, problems };
   },
 };

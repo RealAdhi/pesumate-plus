@@ -13,8 +13,14 @@ with PES University. On a course page it adds a **PESUmate** tab next to the uni
 lists every file of the active unit and exports the whole unit in one go.
 
 ## Features
-- One click per unit: **merged PDF** and an **organised ZIP** of the original files
-  (`NN - Class/file.ext`), every file accounted for (nothing silently dropped).
+- One click exports the whole unit as any of:
+  - **Merged PDF** with a clickable contents page and bookmarks (Class > File > Slide). PDFs keep
+    their pages; PowerPoint/Word files become *simplified* pages that keep the structure (slide
+    title, bullet levels, tables, images, speaker notes).
+  - **ZIP of originals** in `NN - Class/` folders with an `INDEX.txt`.
+  - **Markdown**, **plain text** and **Word (DOCX)**: structured text (headings per class, file and
+    slide/page; nested bullets; tables; notes) that reads well in notes apps and LLMs.
+  - Saved into `Downloads/PESUmate/<Course - Unit>/`; every file accounted for.
 - Parallel, polite downloads (3 at a time) with timeouts, retries and a Cancel button.
 - Correct file names and extensions (read from the server and from the file bytes).
 - Per-file download buttons, select/deselect files, editable output name (course + unit).
@@ -32,7 +38,11 @@ lists every file of the active unit and exports the whole unit in one go.
   course page (`test/e2e/server.mjs`, HTTPS with a self-signed cert). `SHOTS=<dir>` saves screenshots.
 - `python3 scripts/make-fixtures.py` regenerates the synthetic PDF/PPTX/DOCX fixtures.
 - Source: `src/content/` (ISOLATED-world content script + shadow-DOM panel), `src/core/`
-  (scraping, naming, sniffing, networking), `src/engine/` (PDF/ZIP building), `src/background/`.
+  (scraping, naming, sniffing, networking), `src/engine/` (PPTX/DOCX/PDF reading, PDF/ZIP/MD/TXT/
+  DOCX writing; runs in the offscreen document), `src/offscreen/`, `src/background/` (service
+  worker + `chrome.downloads`).
+- Limits: simplified PDF pages draw Latin text only (others show `?`; MD/TXT/DOCX keep them);
+  slide design/animations/SmartArt layout are not reproduced; legacy `.ppt/.doc` stay in the ZIP.
 
 ## Privacy
 Everything runs in your browser. The extension only talks to `www.pesuacademy.com` and
@@ -40,4 +50,4 @@ Everything runs in your browser. The extension only talks to `www.pesuacademy.co
 
 ## License and credit
 MIT - see [LICENSE](LICENSE). Based on **PESUmate** by **Mohit Paddhariya**. Bundled libraries are
-listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) (pdf-lib, fflate).
+listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) (pdf-lib, fflate, pdf.js).

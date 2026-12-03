@@ -95,3 +95,46 @@ and `files.pesuacademy.com` (plus the site's own third parties, which exist with
 ```
 T-xx | date | extension commit | course (code only) | PASS/FAIL | notes | console excerpt (redacted)
 ```
+
+
+---
+# V2 additions (Phase 0 + 1) — run after the setup above with the `dist/` build
+
+What is already covered offline (`npm test`, `npm run e2e` against a synthetic copy of the course
+page): scan, order/dedup, unit switch, cache, cancel, retry, all five outputs, relay fallback,
+logged-out message. What only you can check is the real site and real files:
+
+## T-14 Direct download path (most important)
+1. Export Unit 1 of Course A with only **Merged PDF** ticked.
+2. In the panel summary, check whether it says "files were fetched through the page".
+Record: present/absent. Absent = the extension's own requests carry your session (fast path).
+Present = fallback relay was needed (works, slower); note it so we can make it the default.
+Also record in DevTools (service worker / offscreen: `chrome://extensions` → PESUmate+ →
+"Inspect views") any red errors.
+
+## T-15 All outputs on a mixed unit
+1. Course A (many PPTX) → tick Merged PDF, ZIP, Markdown, Text, Word → Export.
+2. Expect no "download multiple files" prompt; five files in `Downloads/PESUmate/<Course - Unit>/`.
+Record per output: opens? size? time. Then:
+- PDF: first page = Contents with page numbers that jump correctly when clicked; bookmarks panel
+  shows Class > File > Slide titles; PPTX slides appear as "simplified" pages with title, bullet
+  levels, tables, images, speaker notes; real PDF pages unchanged.
+- ZIP: `NN - Class/` folders, real file names/extensions, `INDEX.txt` lists everything.
+- MD/TXT: slide titles as headings, nested bullets, notes. Paste one unit's `.md` into an LLM and
+  ask for a summary of one slide — note whether structure was understood.
+- DOCX: opens in Word/Google Docs/LibreOffice without repair prompt; headings navigable.
+Record files that came out as placeholders or "in ZIP only" and why (legacy .ppt, encrypted...).
+
+## T-16 Course title detection
+Check the **Name** field in the panel. Record what it shows (course code/name or "Course <id>").
+If wrong, copy (redacted) the outer HTML of the element that shows the course title so the
+selector in `src/core/scrape.js#detectCourseName` can be fixed.
+
+## T-17 Big unit + cancel
+Largest unit: Export with all outputs; at ~30 % press Cancel; then Export again to completion.
+Record: cancel response time, total time, Chrome Task Manager memory of "Extension: PESUmate+"
+(offscreen) at peak, and that the page itself stays responsive.
+
+## T-18 Session expiry during export
+Start an export, log out in another tab mid-way. Expect "Export failed: ... web page instead of
+the file (logged out?)" or per-file errors, never a corrupt output.

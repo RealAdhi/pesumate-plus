@@ -12,6 +12,7 @@ export function describeFile(item, res, usedNames) {
   const fileName = uniqueName(name, usedNames.get(folder) || usedNames.set(folder, new Set()).get(folder));
   return {
     ...item,
+    title: (item.title && String(item.title).trim()) || name.replace(/\.[^.]+$/, ''),
     type,
     fileName,
     zipPath: folder + '/' + fileName,

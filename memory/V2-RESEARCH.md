@@ -125,8 +125,18 @@ export** — that is our differentiation; (4) consider Firefox support (MV3 on F
 ## 8. Dependencies in use (V2)
 | Package | Version | License | Where | Size in dist |
 |---|---|---|---|---|
-| pdf-lib | 1.17.1 | MIT | engine (merge, outline, simplified pages) | ~430 KB min (with pako) |
+| pdf-lib | 1.17.1 | MIT | offscreen (merge, outline, contents, simplified pages) | ~430 KB min (with pako), part of offscreen.js 483 KB |
 | fflate | 0.8.3 | MIT | engine (ZIP write, PPTX/DOCX read) | ~10-30 KB (tree-shaken) |
+| pdfjs-dist | 6.5.438 | Apache-2.0 | offscreen only, lazy (text of PDFs for MD/TXT/DOCX and encrypted PDFs) | 463 KB + 1242 KB worker |
 | esbuild | 0.28.2 | MIT | dev only (build) | - |
 | linkedom | 0.18.15 | ISC | dev only (scraper tests) | - |
 | JSZip | 3.10.1 | MIT/GPLv3 | **removed** in V2 (replaced by fflate) | - |
+
+Own code instead of deps: OOXML reader (`src/engine/xml.js`, ~100 lines), PPTX/DOCX parsers, DOCX
+writer (`src/engine/docx-write.js`), Markdown/TXT renderers. Not used: `docx` npm (size), mupdf.js
+(AGPL), JSZip (replaced).
+
+Bundle size: v1 loaded 623 KB of libraries + 20 KB script on every `/Academy/*` page and a naive
+folder zip would ship 3.1 MB (icon.png, archives/). V2 `dist/` = 2.26 MB on disk (pdf.js 1.7 MB of
+it), of which only `content.js` (~27 KB) + `tab.css` load on PESU pages; the rest loads in the
+offscreen document when an export starts (pdf.js only if text of a PDF is needed).
