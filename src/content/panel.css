@@ -37,11 +37,7 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 
-.logo { display: grid; grid-template-columns: 7px 7px; gap: 3px; flex: none; }
-.logo i { width: 7px; height: 7px; background: var(--yellow); box-shadow: 0 0 0 1px var(--edge); }
-.logo i:nth-child(2) { background: var(--blue); }
-.logo i:nth-child(3) { background: var(--coral); }
-.logo i:nth-child(4) { background: var(--acid); }
+.logo { display: block; flex: none; }
 
 /* Stepped "pixel" corners: four offset shadows leave the corners notched. */
 .panel, .launcher, .primary, .secondary, .icon-btn {
@@ -56,7 +52,6 @@ button:disabled { cursor: default; }
 }
 .launcher:hover { transform: translate(-1px, -1px); }
 .launcher:active { transform: translate(3px, 3px); }
-.launcher .logo i { background: var(--on-cat); }
 
 .panel {
   position: fixed; right: 20px; bottom: 16px; z-index: 2147483000;
@@ -147,3 +142,5 @@ details fieldset { margin: 8px 0 0; }
 
 @media (max-height: 560px) { .name-row { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, .pm.theming * { animation: none !important; transition: none !important; } }
+.note a { color: var(--ink-2); font-weight: 700; }
+.note a:hover { background: var(--yellow); color: var(--on-cat); }
