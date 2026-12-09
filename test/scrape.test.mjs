@@ -1,4 +1,4 @@
-// Scraper tests against fixture markup (rule 9 in CLAUDE.md: keep these in sync with src/core/scrape.js).
+// Scraper tests against fixture markup (see AGENTS.md: keep these in sync with src/core/scrape.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
