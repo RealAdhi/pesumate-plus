@@ -4,6 +4,8 @@
 
 const OFFSCREEN = 'offscreen.html';
 const ORIGIN = 'https://www.pesuacademy.com';
+const FOLIO = 'https://youngcaptainkeos.github.io/Folio/';
+const tokenPattern = /^[a-f0-9]{32}$/;
 let creating = null;
 let idleTimer = null;
 
@@ -79,6 +81,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String(e && e.message) }));
     return true;
   }
+  if (msg.type === 'open-folio' && sender.url === chrome.runtime.getURL(OFFSCREEN)) {
+    if (!tokenPattern.test(msg.token)) return false;
+    const fragment = new URLSearchParams({ pesumate: chrome.runtime.id, transfer: msg.token });
+    chrome.tabs.create({ url: FOLIO + '#' + fragment })
+      .then(() => sendResponse({ ok: true }), error => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
   if (msg.type === 'save') {
     chrome.downloads
       .download({ url: msg.url, filename: msg.filename, conflictAction: 'uniquify', saveAs: false })
@@ -87,4 +96,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
   return false;
+});
+
+chrome.runtime.onMessageExternal.addListener((message, sender, respond) => {
+  let url;
+  try { url = new URL(sender.url); } catch { return false; }
+  if (url.origin + url.pathname !== FOLIO || !Number.isInteger(sender.tab?.id) ||
+      sender.frameId !== 0 || message?.type !== 'pesumate:folio' || !tokenPattern.test(message.token) ||
+      !['info', 'read', 'done', 'failed'].includes(message.action)) return false;
+  const { token, action, offset } = message;
+  if (action === 'read' && (!Number.isSafeInteger(offset) || offset < 0)) return false;
+  scheduleClose();
+  chrome.runtime.sendMessage({ target: 'offscreen', type: 'folio-chunk', token, action, offset, tabId: sender.tab.id })
+    .then(result => respond(result), () => respond({ ok: false, error: 'The Folio transfer has expired.' }));
+  return true;
 });

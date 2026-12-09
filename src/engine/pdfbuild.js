@@ -370,12 +370,14 @@ export async function buildMergedPdf(exp, opts = {}) {
     } else toc.splice(gTocIdx, 1);
   }
   if (!doc.getPageCount()) return { bytes: null, pages: 0, results };
-  const layout = tocLayout(toc, fonts, clean);
-  const nToc = layout.pages.length;
-  // Page numbers shown in the contents are physical numbers after inserting the contents pages.
-  const tocPages = drawToc(doc, layout, exp.title, exp.subtitle || '', fonts, clean, (pi) => (nToc - pi - 1) - 0);
-  const contentsNode = { title: 'Contents', page: tocPages[0], children: [], open: false };
-  buildOutline(doc, [contentsNode, ...outline]);
+  if (opts.contents !== false) {
+    const layout = tocLayout(toc, fonts, clean);
+    const nToc = layout.pages.length;
+    // Page numbers shown in the contents are physical numbers after inserting the contents pages.
+    const tocPages = drawToc(doc, layout, exp.title, exp.subtitle || '', fonts, clean, (pi) => (nToc - pi - 1) - 0);
+    const contentsNode = { title: 'Contents', page: tocPages[0], children: [], open: false };
+    buildOutline(doc, [contentsNode, ...outline]);
+  } else buildOutline(doc, outline);
   const bytes = await doc.save();
   return { bytes, pages: doc.getPageCount(), results };
 }

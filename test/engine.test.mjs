@@ -67,7 +67,7 @@ test('PDF text: page titles from font size, body lines', async () => {
 });
 
 // Full pipeline with fake I/O over unit 1 of the fixture site.
-async function exportUnit1(outputs, flags = ['notes']) {
+async function exportUnit1(outputs, flags = ['notes'], openFolio) {
   const files = UNITS[0].classes.flatMap((c, ci) => c.files.map((f) => ({ ...f, classIndex: ci, className: c.name, classId: c.id })));
   const items = files.map((f) => ({ uuid: f.uuid, url: '/x/' + f.uuid, title: f.text || f.cls, className: f.className, classIndex: f.classIndex }));
   const saved = {};
@@ -80,6 +80,7 @@ async function exportUnit1(outputs, flags = ['notes']) {
     save: async (bytes, name) => { saved[name] = bytes; return { name }; },
     onItem: (uuid, cls, text) => { states[uuid] = [cls, text]; },
     onProgress: () => {},
+    openFolio,
     loadPdfjs: async () => pdfjs,
   };
   const r = await runExport({ base: 'OS - Unit 1', items, outputs, flags }, io);
@@ -119,6 +120,34 @@ test('pipeline: merged PDF with contents, bookmarks, simplified PPTX/DOCX pages'
   await task.destroy();
   assert.equal(states['aa11aa11-0000-4000-8000-000000000006'][0], 'warn', 'legacy ppt flagged');
   assert.ok(r.problems.some((p) => /Legacy/.test(p.reason)));
+});
+
+test('pipeline: a Folio backup keeps deck order and original PDFs', async () => {
+  const { r, saved } = await exportUnit1(['folio-web', 'zip'], ['notes'], async () => {
+    throw new Error('Folio Web did not answer');
+  });
+  assert.equal(r.folioOpened, false);
+  assert.ok(saved['OS - Unit 1 - Files.zip']);
+  const archive = await saved['OS - Unit 1.folio'].arrayBuffer();
+  const size = new DataView(archive).getUint32(0);
+  const manifest = JSON.parse(new TextDecoder().decode(archive.slice(4, 4 + size)));
+  const collection = Object.values(manifest.state.collections).find(entry => entry.kind === 'folder');
+  assert.equal(manifest.format, 'folio-web-library');
+  assert.equal(manifest.version, 1);
+  assert.deepEqual(collection.entries.map(entry => entry.id), manifest.files.map(file => file.id));
+  assert.match(collection.entries[0].title, /Scheduling/);
+  assert.ok(collection.entries.find(entry => /Memory/.test(entry.title)));
+  assert.deepEqual(new Uint8Array(archive.slice(4 + size, 4 + size + manifest.files[0].size)), fx('lecture1.pdf'));
+  let offset = 4 + size;
+  for (const file of manifest.files) {
+    const bytes = archive.slice(offset, offset + file.size);
+    const digest = Buffer.from(await crypto.subtle.digest('SHA-256', bytes)).toString('hex');
+    assert.equal(digest, file.id);
+    assert.ok((await PDFDocument.load(bytes)).getPageCount() > 0);
+    offset += file.size;
+  }
+  assert.equal(offset, archive.byteLength);
+  assert.ok(r.problems.some(problem => /Folio Web did not answer/.test(problem.reason)));
 });
 
 test('pipeline: Markdown, text and DOCX keep the structure', async () => {

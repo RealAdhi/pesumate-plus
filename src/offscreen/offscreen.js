@@ -8,6 +8,8 @@ import { PmError, errMsg } from '../core/errors.js';
 import { sniff } from '../core/sniff.js';
 import { sanitizeFilename } from '../core/names.js';
 
+const folioTransfers = new Map();
+const folioChunkSize = 512 * 1024;
 const jobs = new Map(); // jobId -> {ctrl, ctx, relay: bool}
 const relays = new Map(); // reqId -> {chunks, resolve, reject, meta}
 
@@ -95,6 +97,58 @@ async function save(ctx, bytes, name, mime, folder) {
   }
 }
 
+async function openFolio(blob) {
+  if (blob.size > 512 * 1024 * 1024) throw new Error('This unit is too large to open directly. Import the Folio backup instead.');
+  const token = crypto.randomUUID().replaceAll('-', '');
+  let settle;
+  const delivery = new Promise(resolve => { settle = resolve; });
+  const transfer = { blob, settle, tabId: null, offset: 0, expiry: null };
+  folioTransfers.set(token, transfer);
+  updateFolioTimeout(transfer, 20_000);
+  try {
+    const result = await toSw({ type: 'open-folio', token });
+    if (!result?.ok) throw new Error(result?.error || 'Could not open Folio Web.');
+    if (!await delivery) throw new Error('Folio Web did not complete the import. Import the downloaded backup instead.');
+  } finally {
+    clearTimeout(transfer.expiry);
+    folioTransfers.delete(token);
+  }
+}
+
+function updateFolioTimeout(transfer, ms = 90_000) {
+  clearTimeout(transfer.expiry);
+  transfer.expiry = setTimeout(() => transfer.settle(false), ms);
+}
+
+async function folioChunk({ token, action, offset, tabId }) {
+  const transfer = folioTransfers.get(token);
+  if (!transfer || (transfer.tabId !== null && transfer.tabId !== tabId)) {
+    return { ok: false, error: 'The Folio transfer has expired or was opened in another tab.' };
+  }
+  if (action === 'info' && transfer.tabId === null) {
+    transfer.tabId = tabId;
+    updateFolioTimeout(transfer);
+    return { ok: true, size: transfer.blob.size, chunkSize: folioChunkSize };
+  }
+  if (transfer.tabId !== tabId) return { ok: false };
+  if (action === 'failed' || (action === 'done' && transfer.offset === transfer.blob.size)) {
+    transfer.settle(action === 'done');
+    return { ok: true };
+  }
+  if (action !== 'read' || offset !== transfer.offset || offset >= transfer.blob.size || transfer.reading) {
+    return { ok: false, error: 'An unexpected chunk was requested.' };
+  }
+  updateFolioTimeout(transfer);
+  transfer.reading = true;
+  try {
+    const bytes = new Uint8Array(await transfer.blob.slice(offset, offset + folioChunkSize).arrayBuffer());
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
+    transfer.offset += bytes.length;
+    return { ok: true, offset, data: btoa(binary) };
+  } finally { transfer.reading = false; }
+}
+
 // ── Image conversion for formats pdf-lib/Word cannot embed ──
 async function toPng(bytes, mime) {
   const bmp = await createImageBitmap(new Blob([bytes], { type: mime || 'application/octet-stream' }));
@@ -133,6 +187,7 @@ async function startExport(msg) {
       onItem: (uuid, cls, text) => emit({ type: 'item', uuid, cls, text }, cls === 'busy' ? uuid : null),
       onProgress: (pct, text) => emit({ type: 'progress', pct, text }, pct >= 100 ? null : 'progress'),
       loadPdfjs,
+      openFolio,
       toPng,
     });
     emit({ type: 'done', result: { ...result, relay: state.relay } });
@@ -162,10 +217,14 @@ async function downloadOne(msg) {
   }
 }
 
-chrome.runtime.onMessage.addListener((msg) => {
+chrome.runtime.onMessage.addListener((msg, sender, respond) => {
   if (!msg) return false;
   if (msg.type === 'pm:relay-chunk') { onRelayChunk(msg); return false; }
   if (msg.target !== 'offscreen') return false;
+  if (msg.type === 'folio-chunk' && sender.id === chrome.runtime.id && !sender.tab) {
+    folioChunk(msg).then(respond, () => respond({ ok: false, error: 'Could not read the Folio backup.' }));
+    return true;
+  }
   if (msg.type === 'pm:export') startExport(msg);
   else if (msg.type === 'pm:download-one') downloadOne(msg);
   else if (msg.type === 'pm:cancel') { const j = jobs.get(msg.jobId); if (j) j.ctrl.abort(); }
