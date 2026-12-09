@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+- Dark mode is many times faster: pictures encode instantly and each slide is converted once
+- Only the merged PDF is ticked by default
+
 ## 2.1.0
 - Dark slides, on by default: PDFs are rewritten in dark mode, photos untouched
 - Open in Folio: one button opens the unit in the Folio study reader

@@ -331,6 +331,7 @@ export async function buildMergedPdf(exp, opts = {}) {
   const outline = [];
   const toc = [];
   const results = [];
+  const dark = new Set(); // pages that arrived already in dark mode
   for (const g of exp.groups) {
     const gNode = { title: pad2(g.index + 1) + ' · ' + g.name, children: [], open: true };
     const gTocIdx = toc.length;
@@ -344,9 +345,10 @@ export async function buildMergedPdf(exp, opts = {}) {
       let reason = '';
       if (f.type.kind === 'pdf' && !f.encrypted) {
         try {
-          const src = await PDFDocument.load(f.bytes, { updateMetadata: false });
+          const src = await PDFDocument.load(f.darkBytes || f.bytes, { updateMetadata: false });
           const pages = await doc.copyPages(src, src.getPageIndices());
           pages.forEach((p) => doc.addPage(p));
+          if (f.darkBytes) pages.forEach((p) => dark.add(p));
           first = pages[0] || null;
         } catch (e) {
           reason = 'PDF could not be read (' + (e && e.message ? e.message : e) + ')';
@@ -389,6 +391,7 @@ export async function buildMergedPdf(exp, opts = {}) {
   const tocPages = drawToc(doc, layout, exp.title, exp.subtitle || '', fonts, clean, (pi) => (nToc - pi - 1) - 0);
   const contentsNode = { title: 'Contents', page: tocPages[0], children: [], open: false };
   buildOutline(doc, [contentsNode, ...outline]);
+  const light = doc.getPages().flatMap((p, i) => (dark.has(p) ? [] : [i]));
   const bytes = await doc.save();
-  return { bytes, pages: doc.getPageCount(), results };
+  return { bytes, pages: doc.getPageCount(), results, light };
 }

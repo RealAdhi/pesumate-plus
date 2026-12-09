@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFDocument, PDFName, PDFArray, decodePDFRawStream } from 'pdf-lib';
 import { unzipSync, strFromU8 } from 'fflate';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { parsePptx } from '../src/engine/pptx.js';
@@ -174,4 +174,23 @@ test('pipeline: Folio bundle holds every readable file as a deck; dark mode rena
   assert.ok(manifest.files.length >= 6, 'decks: ' + manifest.files.length);
   assert.ok(r.problems.some((p) => /Folio reads PDF only/.test(p.reason)), 'legacy .ppt is reported');
   for (const deck of Object.values(manifest.state.collections).filter((c) => c.deckTab)) assert.match(deck.title, /^\d\d - /);
+});
+test('pipeline: dark mode flips every merged page exactly once, and the ZIP PDFs too', async () => {
+  const { saved } = await exportUnit1(['pdf', 'zip'], ['notes', 'dark']);
+  const check = async (bytes, label) => {
+    const doc = await PDFDocument.load(bytes);
+    for (const [i, page] of doc.getPages().entries()) {
+      const contents = page.node.Contents();
+      const parts = contents instanceof PDFArray ? contents.asArray().map((r) => doc.context.lookup(r)) : [contents];
+      const s = parts.map((p) => Buffer.from(decodePDFRawStream(p).decode()).toString('latin1')).join('\n');
+      const fills = s.match(/^q [\d.]+ [\d.]+ [\d.]+ rg [\d.-]+ [\d.-]+ [\d.]+ [\d.]+ re f Q$/gm) || [];
+      assert.equal(fills.length, 1, label + ' page ' + (i + 1));
+      assert.ok(Number(fills[0].split(' ')[1]) < 0.2, label + ' page ' + (i + 1) + ' paper is dark');
+    }
+  };
+  await check(saved['OS - Unit 1 - Merged (dark).pdf'], 'merged');
+  const zip = unzipSync(saved['OS - Unit 1 - Files.zip']);
+  const pdfs = Object.keys(zip).filter((n) => n.endsWith('.pdf') && !/protected/i.test(n));
+  assert.ok(pdfs.length >= 2);
+  for (const n of pdfs) await check(zip[n], n);
 });
