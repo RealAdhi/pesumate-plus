@@ -33,8 +33,6 @@ const common = {
 
 export const entries = [
   { in: 'content/main.js', out: 'content.js', format: 'iife' },
-  { in: 'folio/bridge.js', out: 'folio-bridge.js', format: 'iife' },
-  { in: 'folio/page.js', out: 'folio-page.js', format: 'iife' },
   { in: 'background/sw.js', out: 'sw.js', format: 'esm' },
   { in: 'offscreen/offscreen.js', out: 'offscreen.js', format: 'esm' },
 ];

@@ -32,18 +32,31 @@ const toBase64 = (u8) => {
   return btoa(s);
 };
 
-// The Folio tab collects the parked bundle in 4 MB pieces.
-async function folioPiece(msg) {
-  if (msg.type === 'pm:folio-done') {
-    await dropHandoff(msg.id);
-    return { ok: true };
+// Folio's own receiver (web/shell.js in youngcaptainkeos/folio) asks for the
+// parked bundle: info, then 512 KB reads, then done or failed.
+const CHUNK = 512 * 1024;
+
+async function folioRequest({ token, action, offset }) {
+  const hit = await getHandoff(token);
+  if (!hit) return { ok: false };
+  if (action === 'info') return { ok: true, size: hit.blob.size, chunkSize: CHUNK };
+  if (action === 'read') {
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset >= hit.blob.size) return { ok: false };
+    return { ok: true, offset, data: toBase64(new Uint8Array(await hit.blob.slice(offset, offset + CHUNK).arrayBuffer())) };
   }
-  const hit = await getHandoff(msg.id);
-  if (!hit) return { ok: false, error: 'This hand-over has expired. Press "Open in Folio" again.' };
-  const end = Math.min(hit.blob.size, msg.offset + 4 * 1024 * 1024);
-  const data = toBase64(new Uint8Array(await hit.blob.slice(msg.offset, end).arrayBuffer()));
-  return { ok: true, name: hit.name, data, next: end, done: end >= hit.blob.size };
+  if (action !== 'done' && action !== 'failed') return { ok: false };
+  await dropHandoff(token);
+  chrome.runtime.sendMessage({ target: 'offscreen', type: 'folio-result', token, ok: action === 'done' }).catch(() => {});
+  return { ok: true };
 }
+
+// Only the Folio page may ask (also enforced by externally_connectable).
+chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
+  if (!String(sender.url || '').startsWith(FOLIO) || sender.frameId !== 0) return false;
+  if (!msg || msg.type !== 'pesumate:folio' || !/^[a-f0-9]{32}$/.test(msg.token)) return false;
+  folioRequest(msg).then(sendResponse, () => sendResponse({ ok: false }));
+  return true;
+});
 
 // Close the offscreen document (and free its memory) a while after the last job.
 function scheduleClose() {
@@ -90,17 +103,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
 
-  // From the content script on the Folio page.
-  if (msg.type === 'pm:folio-piece' || msg.type === 'pm:folio-done') {
-    if (!sender.tab || !String(sender.url || '').startsWith(FOLIO)) return false;
-    folioPiece(msg).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e && e.message) }));
-    return true;
-  }
-
   // From the offscreen document.
   if (msg.target !== 'sw') return false;
   if (msg.type === 'open-folio') {
-    chrome.tabs.create({ url: FOLIO + '#pesumate=' + encodeURIComponent(msg.id) })
+    chrome.tabs.create({ url: FOLIO + '#' + new URLSearchParams({ pesumate: chrome.runtime.id, transfer: msg.id }) })
       .then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String(e && e.message) }));
     return true;
   }

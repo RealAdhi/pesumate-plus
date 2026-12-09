@@ -174,6 +174,8 @@ export async function runExport(job, io) {
   }
   check();
   let folio = null;
+  let opened = false;
+  let note = '';
   if (outputs.has('folio')) {
     io.onProgress(90, 'Packing for Folio…');
     // Original (light) pages: Folio has its own dark mode, which would flip dark ones back.
@@ -187,7 +189,13 @@ export async function runExport(job, io) {
     folio = await buildFolio(job.base, decks);
     if (job.openFolio && io.handoff) {
       check();
-      await io.handoff(folio.bytes, base + '.folio');
+      try {
+        await io.handoff(folio.bytes, base + '.folio');
+        opened = true;
+      } catch (e) {
+        note = 'Folio did not pick up the slides, so the .folio file was saved. In Folio, press Import backup.';
+        await save(folio.bytes, base + '.folio', 'application/octet-stream');
+      }
     } else await save(folio.bytes, base + '.folio', 'application/octet-stream');
   }
   check();
@@ -244,5 +252,5 @@ export async function runExport(job, io) {
     const seen = unique.get(p.item.uuid);
     unique.set(p.item.uuid, seen ? { item: p.item, reason: seen.reason + ' ' + p.reason } : p);
   }
-  return { saved, opened: !!(job.openFolio && folio), problems: [...unique.values()].map((p) => ({ title: p.item.title, reason: p.reason })) };
+  return { saved, opened, note, problems: [...unique.values()].map((p) => ({ title: p.item.title, reason: p.reason })) };
 }
