@@ -2,18 +2,22 @@
 // cannot leak into the site). One scan and one export job at a time, each with
 // its own AbortController (B14, B15).
 import { h } from './dom.js';
+import { pixel, icon, logo } from './pixel.js';
+import { loadPrefs, savePrefs, systemTheme } from './prefs.js';
 import css from './panel.css';
 import { scanUnit } from './scan.js';
-import { activeUnit, RESOURCE_TYPES, OWN_TAB_ID } from '../core/scrape.js';
+import { activeUnit, RESOURCE_TYPES } from '../core/scrape.js';
 import { errMsg } from '../core/errors.js';
 import { outputBase, formatSize } from '../core/names.js';
 
 const cache = new Map(); // key: subjectId:unitId:types (B02)
+const CHIP_COLOURS = { pdf: 'coral', zip: 'tan', md: 'lavender', txt: 'mint', docx: 'blue' };
 
 export function createPanel(runner) {
   const host = h('div', { id: 'pesumate-root' });
   const root = host.attachShadow({ mode: 'open' });
   root.append(h('style', { text: css }));
+  const prefs = loadPrefs();
 
   const state = {
     open: false,
@@ -24,49 +28,66 @@ export function createPanel(runner) {
     pendingRescan: false,
     selected: new Set(),
     types: new Set(['2']),
-    outputs: new Set(runner.outputs.filter((o) => o.default).map((o) => o.id)),
-    flags: new Set(runner.flags ? runner.flags.filter((o) => o.default).map((o) => o.id) : []),
+    outputs: new Set(prefs.outputs || runner.outputs.filter((o) => o.default).map((o) => o.id)),
+    flags: new Set(prefs.flags || (runner.flags || []).filter((o) => o.default).map((o) => o.id)),
+    theme: prefs.theme || systemTheme(),
     nameEdited: false,
   };
 
   // ── Elements ──
   const title = h('div', { class: 'title', text: 'PESUmate' });
-  const refreshBtn = h('button', { class: 'icon-btn', title: 'Rescan this unit', 'aria-label': 'Rescan this unit', text: '↻' });
-  const closeBtn = h('button', { class: 'icon-btn', title: 'Close', 'aria-label': 'Close panel', text: '×' });
+  const course = h('div', { class: 'course' });
+  const themeBtn = h('button', { class: 'icon-btn theme-btn' });
+  const refreshBtn = h('button', { class: 'icon-btn', title: 'Rescan this unit', 'aria-label': 'Rescan this unit' }, icon('refresh'));
+  const closeBtn = h('button', { class: 'icon-btn', title: 'Close', 'aria-label': 'Close panel' }, icon('close'));
   const status = h('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
   const barFill = h('div');
   const bar = h('div', { class: 'bar', hidden: true, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' }, barFill);
   const nameInput = h('input', { type: 'text', 'aria-label': 'Output name', spellcheck: 'false' });
   nameInput.addEventListener('input', () => { state.nameEdited = true; });
 
+  const checkbox = (checked, onChange) => {
+    const cb = h('input', { type: 'checkbox', checked });
+    cb.addEventListener('change', () => onChange(cb.checked));
+    return cb;
+  };
+  const toggle = (set, id, on) => { if (on) set.add(id); else set.delete(id); };
+
+  const typesSummary = h('summary');
   const typeBoxes = RESOURCE_TYPES.map((t) => {
-    const cb = h('input', { type: 'checkbox', checked: state.types.has(t.id) });
-    cb.addEventListener('change', () => {
-      if (cb.checked) state.types.add(t.id); else state.types.delete(t.id);
+    const cb = checkbox(state.types.has(t.id), (on) => {
+      toggle(state.types, t.id, on);
       if (!state.types.size) { state.types.add('2'); typeBoxes[0].cb.checked = true; }
+      describeTypes();
       if (state.open && !state.job) rescan(false);
     });
-    return { t, cb, el: h('label', { class: 'opt' }, cb, t.label) };
+    return { t, cb, el: h('label', { class: 'chip' }, cb, t.label) };
   });
-  const typesSet = h('fieldset', null, h('legend', { text: 'Content types (only Slides is confirmed; others experimental)' }), typeBoxes.map((x) => x.el));
+  function describeTypes() {
+    typesSummary.textContent = 'Include: ' + RESOURCE_TYPES.filter((t) => state.types.has(t.id)).map((t) => t.label).join(', ');
+  }
+  describeTypes();
+  const typesSet = h('details', null, typesSummary,
+    h('fieldset', null, h('legend', { class: 'sr', text: 'Content types' }), h('div', { class: 'chips' }, typeBoxes.map((x) => x.el))));
 
   const outBoxes = runner.outputs.map((o) => {
-    const cb = h('input', { type: 'checkbox', checked: state.outputs.has(o.id) });
-    cb.addEventListener('change', () => {
-      if (cb.checked) state.outputs.add(o.id); else state.outputs.delete(o.id);
+    const cb = checkbox(state.outputs.has(o.id), (on) => {
+      toggle(state.outputs, o.id, on);
+      savePrefs({ outputs: [...state.outputs] });
       updateExportBtn();
     });
-    return h('label', { class: 'opt', title: o.hint || '' }, cb, o.label);
+    return h('label', { class: 'chip', title: o.hint || '', style: '--cat: var(--' + (CHIP_COLOURS[o.id] || 'yellow') + ')' }, cb, o.label);
   });
   const flagBoxes = (runner.flags || []).map((o) => {
-    const cb = h('input', { type: 'checkbox', checked: state.flags.has(o.id) });
-    cb.addEventListener('change', () => { if (cb.checked) state.flags.add(o.id); else state.flags.delete(o.id); });
-    return h('label', { class: 'opt', title: o.hint || '' }, cb, o.label);
+    const cb = checkbox(state.flags.has(o.id), (on) => { toggle(state.flags, o.id, on); savePrefs({ flags: [...state.flags] }); });
+    return h('label', { title: o.hint || '' }, cb, o.label);
   });
-  const outSet = h('fieldset', null, h('legend', { text: 'Export as' }), outBoxes, flagBoxes.length ? h('div', null, flagBoxes) : null);
+  const outSet = h('fieldset', null, h('legend', { text: 'Export as' }),
+    h('div', { class: 'chips' }, outBoxes), flagBoxes.length ? h('div', { class: 'flags' }, flagBoxes) : null);
 
-  const exportBtn = h('button', { class: 'primary', text: 'Export unit', disabled: true });
-  const cancelBtn = h('button', { class: 'secondary', text: 'Cancel', hidden: true });
+  const exportLabel = h('span');
+  const exportBtn = h('button', { class: 'primary', disabled: true }, exportLabel);
+  const cancelBtn = h('button', { class: 'secondary', hidden: true }, pixel('Cancel'));
   const summary = h('div', { class: 'summary', hidden: true, role: 'status' });
   const selAll = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Select all files' });
   const listCount = h('span');
@@ -75,17 +96,38 @@ export function createPanel(runner) {
   const itemEls = new Map();
 
   const panel = h('div', { class: 'panel', hidden: true, role: 'dialog', 'aria-label': 'PESUmate export panel' },
-    h('div', { class: 'head' }, h('div', { style: 'flex:1;min-width:0' }, h('div', { class: 'brand', text: 'PESUmate+' }), title), refreshBtn, closeBtn),
+    h('div', { class: 'head' }, h('div', { class: 'brand' }, logo(), pixel('PESUmate+')), themeBtn, refreshBtn, closeBtn),
+    h('div', { class: 'sub' }, course, title, status, bar),
     h('div', { class: 'body' },
-      status, bar,
-      h('div', { class: 'name-row' }, h('label', { text: 'Name' }), nameInput),
-      typesSet, outSet,
-      h('div', { class: 'actions' }, exportBtn, cancelBtn),
-      summary,
-      h('div', { class: 'list-head' }, h('label', { class: 'opt' }, selAll, listCount), retryBtn),
+      h('div', { class: 'list-head' }, h('label', null, selAll, listCount), retryBtn),
       list,
-      h('div', { class: 'note', text: 'Unofficial tool, not affiliated with PES University. Files are processed in your browser only.' })));
-  root.append(panel);
+      h('div', { class: 'note', text: 'Unofficial. Files are processed in your browser only.' })),
+    h('div', { class: 'foot' },
+      summary, typesSet, outSet,
+      h('label', { class: 'name-row' }, 'Name', nameInput),
+      h('div', { class: 'actions' }, exportBtn, cancelBtn)));
+  const launcher = h('button', { class: 'launcher', 'aria-label': 'Open PESUmate', 'aria-expanded': 'false' }, logo(), pixel('PESUmate'));
+  const wrap = h('div', { class: 'pm', 'data-theme': state.theme }, launcher, panel);
+  root.append(wrap);
+
+  // ── Theme ──
+  let themeTimer = null;
+  function showTheme() {
+    wrap.setAttribute('data-theme', state.theme);
+    const next = state.theme === 'dark' ? 'light' : 'dark';
+    themeBtn.replaceChildren(icon(next === 'light' ? 'sun' : 'moon'));
+    themeBtn.title = 'Switch to ' + next + ' mode';
+    themeBtn.setAttribute('aria-label', themeBtn.title);
+  }
+  themeBtn.addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    savePrefs({ theme: state.theme });
+    wrap.classList.add('theming');
+    clearTimeout(themeTimer);
+    themeTimer = setTimeout(() => wrap.classList.remove('theming'), 600);
+    showTheme();
+  });
+  showTheme();
 
   // ── Helpers ──
   function setStatus(text, level) {
@@ -102,7 +144,8 @@ export function createPanel(runner) {
   function updateExportBtn() {
     const n = state.selected.size;
     exportBtn.disabled = !!state.job || !state.scan || !n || !state.outputs.size;
-    exportBtn.textContent = state.job ? 'Exporting…' : n && state.scan && n < state.scan.items.length ? 'Export ' + n + ' selected' : 'Export unit';
+    const text = state.job ? 'Exporting...' : n && state.scan && n < state.scan.items.length ? 'Export ' + n + ' files' : 'Export unit';
+    if (exportLabel.textContent !== text) exportLabel.replaceChildren(pixel(text));
     refreshBtn.disabled = !!state.job || !!state.scanCtrl;
     typeBoxes.forEach((x) => { x.cb.disabled = !!state.job; });
     selAll.disabled = !!state.job;
@@ -118,13 +161,13 @@ export function createPanel(runner) {
     list.textContent = '';
     itemEls.clear();
     state.selected = new Set(res.items.map((i) => i.uuid));
-    selAll.checked = true;
+    selAll.checked = res.items.length > 0;
     listCount.textContent = res.items.length + ' file' + (res.items.length === 1 ? '' : 's');
     let lastClass = null;
     for (const it of res.items) {
       if (it.classId !== lastClass) {
         lastClass = it.classId;
-        list.append(h('div', { class: 'group', text: String(it.classIndex + 1).padStart(2, '0') + ' · ' + it.className }));
+        list.append(h('div', { class: 'group' }, h('b', { text: String(it.classIndex + 1).padStart(2, '0') }), h('span', { text: it.className })));
       }
       const cb = h('input', { type: 'checkbox', checked: true, 'aria-label': 'Include ' + it.title });
       cb.addEventListener('change', () => {
@@ -133,7 +176,7 @@ export function createPanel(runner) {
         updateExportBtn();
       });
       const s = h('span', { class: 's' });
-      const dl = h('button', { class: 'dl', title: 'Download this file', 'aria-label': 'Download ' + it.title, text: '↓' });
+      const dl = h('button', { class: 'dl', title: 'Download this file', 'aria-label': 'Download ' + it.title }, icon('down'));
       dl.addEventListener('click', () => downloadOne(it, dl));
       const row = h('div', { class: 'item' }, cb, h('span', { class: 't', title: it.title, text: it.title }), s, dl);
       itemEls.set(it.uuid, { row, s, dl, cb });
@@ -154,11 +197,15 @@ export function createPanel(runner) {
     if (!res.items.length) lines.push(res.classes.length ? 'No files found in ' + res.classes.length + ' classes' : 'No classes found - open a unit tab of a course first');
     else lines.push('Ready · ' + res.items.length + ' files in ' + res.classes.length + ' classes' + (fromCache ? ' · cached' : ''));
     if (res.failed.length) lines.push(res.failed.length + ' class scan' + (res.failed.length > 1 ? 's' : '') + ' failed (' + errMsg(res.failed[0].error) + ')');
-    if (!res.confirmed && res.classes.length) lines.push('Could not confirm the class list belongs to this unit - press ↻ if it looks wrong');
+    if (!res.confirmed && res.classes.length) lines.push('Could not confirm the class list belongs to this unit - press the rescan button if it looks wrong');
     return { text: lines.join('\n'), level: res.failed.length || !res.confirmed ? 'warn' : '' };
   }
 
   // ── Scan ──
+  function showNames(res, unit) {
+    course.textContent = res.courseName || '';
+    if (!state.nameEdited || !nameInput.value) { nameInput.value = outputBase(res.courseName, unit.name); state.nameEdited = false; }
+  }
   async function rescan(force, retryOnly) {
     if (state.job) { state.pendingRescan = true; return; }
     if (state.scanCtrl) state.scanCtrl.abort();
@@ -177,6 +224,7 @@ export function createPanel(runner) {
       }
       if (res && !retryOnly) {
         state.scan = res;
+        showNames(res, unit);
         renderList(res);
         const d = describeScan(res, true);
         setStatus(d.text, d.level);
@@ -197,7 +245,7 @@ export function createPanel(runner) {
       setProgress(null);
       if (res.items.length && !res.failed.length) cache.set(res.subjectId + ':' + keyPart, res);
       state.scan = res;
-      if (!state.nameEdited || !nameInput.value) { nameInput.value = outputBase(res.courseName, unit.name); state.nameEdited = false; }
+      showNames(res, unit);
       renderList(res);
       const d = describeScan(res, false);
       setStatus(d.text, d.level);
@@ -237,10 +285,11 @@ export function createPanel(runner) {
         onProgress: (pct, text) => { setProgress(pct); if (text) setStatus(text); },
       });
       setProgress(null);
-      const lines = result.saved.map((o) => '✓ ' + o.name + (o.size ? ' (' + formatSize(o.size) + ')' : ''));
+      const kinds = result.saved.map((o) => o.name.split('.').pop().toUpperCase() + (o.size ? ' ' + formatSize(o.size) : ''));
+      const lines = kinds.length ? ['Saved ' + kinds.join(' · ')] : [];
       if (result.problems && result.problems.length) lines.push(result.problems.length + ' file(s) need attention - see list');
       if (result.relay) lines.push('(files were fetched through the page - direct download was refused)');
-      if (result.saved.length) lines.push('Saved to Downloads/PESUmate/' + base.replace(/[<>:"/\\|?*]/g, '_'));
+      if (result.saved.length) lines.push('in Downloads/PESUmate/' + base.replace(/[<>:"/\\|?*]/g, '_'));
       summary.textContent = lines.join('\n') || 'Nothing was saved';
       summary.hidden = false;
       setStatus(result.saved.length ? 'Done · export again any time' : 'No output produced', result.saved.length ? '' : 'error');
@@ -281,18 +330,22 @@ export function createPanel(runner) {
   function setOpen(open) {
     state.open = open;
     panel.hidden = !open;
-    const tab = document.getElementById(OWN_TAB_ID);
-    if (tab) {
-      tab.classList.toggle('pm-open', open);
-      const a = tab.querySelector('a');
-      if (a) a.setAttribute('aria-expanded', String(open));
-    }
+    launcher.hidden = open;
+    launcher.setAttribute('aria-expanded', String(open));
     if (open) {
       const u = activeUnit(document);
       const key = u ? u.id + '|' + u.name : '';
       if (key !== state.unitKey || !state.scan) { state.unitKey = key; rescan(false); }
       closeBtn.focus();
     }
+  }
+  launcher.addEventListener('click', () => setOpen(true));
+  updateExportBtn();
+
+  // The launcher only exists on course pages.
+  function setOnCourse(on) {
+    if (!on && state.open) setOpen(false);
+    wrap.hidden = !on;
   }
 
   function onUnitChanged() {
@@ -305,5 +358,5 @@ export function createPanel(runner) {
     else state.scan = null;
   }
 
-  return { host, setOpen, toggle: () => setOpen(!state.open), onUnitChanged, isOpen: () => state.open };
+  return { host, setOpen, setOnCourse, onUnitChanged, isOpen: () => state.open };
 }

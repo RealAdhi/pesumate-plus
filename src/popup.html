@@ -3,46 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <style>
-    body {
-      width: 260px;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      margin: 0;
-      padding: 16px;
-      color: #1d3756;
-    }
-    h2 {
-      font-size: 15px;
-      margin: 0 0 8px;
-      color: #0091CD;
-    }
-    p {
-      font-size: 12px;
-      margin: 4px 0;
-      line-height: 1.5;
-      color: #555;
-    }
-    .hint {
-      margin-top: 12px;
-      padding: 8px;
-      background: #f0f7fc;
-      border-radius: 6px;
-      font-size: 11px;
-      color: #1d3756;
-    }
-    .footer {
-      margin-top: 14px;
-      font-size: 10px;
-      color: #aaa;
-      text-align: center;
-    }
+    :root { color-scheme: light dark; --paper: #f7f5f0; --ink: #2a2723; --ink-3: #6e6a62; --yellow: #f6dc84; --edge: #2a2723; }
+    @media (prefers-color-scheme: dark) { :root { --paper: #161513; --ink: #e6e2da; --ink-3: #9a958b; --yellow: #d9c06a; --edge: #6f6a62; } }
+    body { width: 260px; margin: 0; padding: 16px; background: var(--paper); color: var(--ink); font: 12px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    h1 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font: 800 15px/1 ui-monospace, Consolas, monospace; letter-spacing: 1px; text-transform: uppercase; }
+    .logo { display: grid; grid-template-columns: 7px 7px; gap: 2px; }
+    .logo i { width: 7px; height: 7px; background: #f6dc84; }
+    .logo i:nth-child(2) { background: #a9b5ef; }
+    .logo i:nth-child(3) { background: #f3b1a8; }
+    .logo i:nth-child(4) { background: #d6ecaa; }
+    p { margin: 0 0 12px; }
+    .hint { margin: 2px; padding: 8px 10px; background: var(--yellow); color: #111; font-weight: 600; box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge); }
+    .footer { margin-top: 14px; font-size: 10px; color: var(--ink-3); text-align: center; }
   </style>
 </head>
 <body>
-  <h2>PESUmate+</h2>
+  <h1><span class="logo"><i></i><i></i><i></i><i></i></span>PESUmate+</h1>
   <p>Export a PESU Academy course unit as one merged PDF, an organised ZIP and more.</p>
-  <div class="hint">
-    Open any course on <strong>PESU Academy</strong>, then click the <strong>PESUmate</strong> tab to get started.
-  </div>
+  <div class="hint">Open a course on PESU Academy, then press the PESUmate button at the bottom right.</div>
   <div class="footer"><span id="ver"></span> &middot; unofficial &middot; based on PESUmate by Mohit Paddhariya (MIT)</div>
   <script src="popup.js"></script>
 </body>

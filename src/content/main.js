@@ -1,7 +1,7 @@
 // Content script entry (ISOLATED world). Small: UI + page scraping only.
 // Heavy work is done by the runner (see runner-*.js).
 import { createPanel } from './panel.js';
-import { OWN_TAB_ID, activeUnit } from '../core/scrape.js';
+import { activeUnit } from '../core/scrape.js';
 import { runner } from './runner.js';
 
 (function () {
@@ -18,27 +18,15 @@ import { runner } from './runner.js';
     return panel;
   }
 
-  // Add our tab to #courselistunit (re-added when the site re-renders it).
-  function injectTab() {
+  // Show the floating launcher on course pages (those with #courselistunit) and
+  // follow unit switches. It stays out of the site's own tab bar.
+  function sync() {
     const list = document.getElementById('courselistunit');
-    if (!list) return;
-    if (!document.getElementById(OWN_TAB_ID)) {
-      const a = document.createElement('a');
-      a.href = '#';
-      a.setAttribute('role', 'button');
-      a.setAttribute('aria-expanded', 'false');
-      a.textContent = 'PESUmate';
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        ensurePanel().toggle();
-      });
-      const li = document.createElement('li');
-      li.id = OWN_TAB_ID;
-      li.append(a);
-      list.append(li);
-      if (panel && panel.isOpen()) li.classList.add('pm-open');
+    if (!list) {
+      if (panel) panel.setOnCourse(false);
+      return;
     }
+    ensurePanel().setOnCourse(true);
     // One observer per tab list; disconnect the old one when the list is replaced (B22).
     if (observedList !== list) {
       if (tabObserver) tabObserver.disconnect();
@@ -48,11 +36,11 @@ import { runner } from './runner.js';
         const k = keyOf();
         if (k !== last) {
           last = k;
-          if (panel) panel.onUnitChanged();
+          panel.onUnitChanged();
         }
       });
       tabObserver.observe(list, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
-      if (panel) panel.onUnitChanged();
+      panel.onUnitChanged();
     }
   }
 
@@ -68,14 +56,13 @@ import { runner } from './runner.js';
     pending = true;
     requestAnimationFrame(() => {
       pending = false;
-      const list = document.getElementById('courselistunit');
-      if (list && (!document.getElementById(OWN_TAB_ID) || list !== observedList)) injectTab();
+      sync();
     });
   });
 
   function boot() {
     bodyObserver.observe(document.body, { childList: true, subtree: true });
-    injectTab();
+    sync();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });

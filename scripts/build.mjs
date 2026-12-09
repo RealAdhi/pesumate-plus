@@ -41,7 +41,7 @@ for (const e of entries) {
   await build({ ...common, entryPoints: [join(src, e.in)], outfile: join(dist, e.out), format: e.format });
 }
 
-for (const f of ['manifest.json', 'rules.json', 'popup.html', 'popup.js', 'content/tab.css', 'offscreen/offscreen.html']) {
+for (const f of ['manifest.json', 'rules.json', 'popup.html', 'popup.js', 'offscreen/offscreen.html']) {
   cpSync(join(src, f), join(dist, f.split('/').pop()));
 }
 cpSync(join(root, 'icons'), join(dist, 'icons'), { recursive: true });
