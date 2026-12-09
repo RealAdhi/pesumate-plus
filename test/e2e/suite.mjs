@@ -51,22 +51,22 @@ export default async function suite({ page, srv, sw, consoleErrors }) {
   await hookDownloads(sw);
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
 
-  await step('non-course page: no tab, no offscreen document, no heavy code', async () => {
+  await step('non-course page: no launcher, no offscreen document, no heavy code', async () => {
     await page.goto('https://www.pesuacademy.com/Academy/s/dashboard');
     await page.waitForTimeout(800);
-    assert.equal(await page.locator('#pesu-dl-tab-btn').count(), 0);
+    assert.equal(await $(page, '.launcher').count(), 0);
     assert.equal(await sw.evaluate(() => chrome.offscreen.hasDocument()), false);
   });
 
-  await step('course page: tab injected, panel lists Unit 1 in page order', async () => {
+  await step('course page: launcher shown, panel lists Unit 1 in page order', async () => {
     await page.goto(COURSE_URL);
-    await page.locator('#pesu-dl-tab-btn a').click();
+    await $(page, '.launcher').click();
     await waitStatus(page, /^Ready/);
     assert.equal(await $(page, '.item').count(), UNIT1_FILES);
     const titles = await $(page, '.item .t').allInnerTexts();
     assert.deepEqual(titles.slice(0, 3), ['Scheduling slides', 'Assignment 1', 'Memory management deck']);
     assert.equal(await $(page, 'input[aria-label="Output name"]').inputValue(), BASE);
-    assert.equal(await $(page, 'fieldset').nth(1).locator('input').count(), 7, '5 outputs + 2 options');
+    assert.equal(await $(page, '.foot > fieldset').locator('input').count(), 7, '5 outputs + 2 options');
     const scans = srv.log.filter((l) => l.path === '/Academy/s/studentProfilePESUAdmin');
     assert.equal(scans.length, 3);
     assert.ok(scans.every((l) => l.csrf === 'fixture-csrf-token' && l.hasSession));

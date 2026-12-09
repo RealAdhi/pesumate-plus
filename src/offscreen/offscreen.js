@@ -86,7 +86,7 @@ function makeFetcher(state, ctx) {
 async function save(ctx, bytes, name, mime, folder) {
   const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
   try {
-    const filename = 'PESUmate/' + (folder ? sanitizeFilename(folder, 'Export', 80) + '/' : '') + sanitizeFilename(name, 'file', 120);
+    const filename = 'PESUmate/' + (folder ? sanitizeFilename(folder, 'Export', 100) + '/' : '') + sanitizeFilename(name, 'file', 120);
     const r = await toSw({ type: 'save', url, filename });
     if (!r || !r.ok) throw new Error('Saving ' + name + ' failed' + (r && (r.error || r.state) ? ': ' + (r.error || r.state) : ''));
     return { name, finalName: r.name };

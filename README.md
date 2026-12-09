@@ -9,8 +9,9 @@
 # PESUmate+
 
 Unofficial Chrome extension for [PESU Academy](https://www.pesuacademy.com/Academy/). Not affiliated
-with PES University. On a course page it adds a **PESUmate** tab next to the unit tabs; the panel
-lists every file of the active unit and exports the whole unit in one go.
+with PES University. On a course page it adds a **PESUmate** button at the bottom right; its panel
+lists every file of the active unit and exports the whole unit in one go. The panel has a
+pixel style with light and dark themes.
 
 ## Features
 - One click exports the whole unit as any of:
@@ -30,7 +31,7 @@ lists every file of the active unit and exports the whole unit in one go.
 ## Install (load unpacked)
 1. `npm ci && npm run build` (Node 20+). This creates `dist/` with only the runtime files.
 2. Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → select `dist/`.
-3. Open a course on PESU Academy → Course Units → click the **PESUmate** tab.
+3. Open a course on PESU Academy → Course Units → press the **PESUmate** button.
 
 ## Development
 - `npm test` - unit tests (Node test runner) on fixtures in `test/fixtures/`.

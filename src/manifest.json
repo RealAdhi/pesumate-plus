@@ -21,7 +21,6 @@
     {
       "matches": ["https://www.pesuacademy.com/Academy/*"],
       "js": ["content.js"],
-      "css": ["tab.css"],
       "run_at": "document_idle"
     }
   ],

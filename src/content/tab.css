@@ -1,5 +1,0 @@
-/* Our tab inside the site's unit tab list (the panel itself lives in a shadow root). */
-#pesu-dl-tab-btn { list-style: none; }
-#pesu-dl-tab-btn a { cursor: pointer; color: #1d3756; text-decoration: none; padding: 8px 15px; display: inline-block; border-bottom: 2px solid transparent; font-size: 14px; }
-#pesu-dl-tab-btn a:hover, #pesu-dl-tab-btn a:focus-visible { color: #0091cd; }
-#pesu-dl-tab-btn.pm-open a { color: #0091cd; font-weight: 600; border-bottom-color: #0091cd; }

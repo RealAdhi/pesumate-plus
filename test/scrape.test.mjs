@@ -97,3 +97,16 @@ test('no admin endpoints in shipped code', () => {
     assert.ok(!code.includes('/Academy/a/i/'), f + ' must not call /Academy/a/i/* (admin, 403 for students)');
   }
 });
+
+test('live row markup: class name is the first cell, course name comes from the breadcrumb', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { readClasses, detectCourseName } = await import('../src/core/scrape.js');
+  const { outputBase } = await import('../src/core/names.js');
+  const call = "handleclasscoursecontentunit('u-1','22902','69624','1',2,event)";
+  const { document } = parseHTML(`<html><body><div class="cmc_breadcrum"><a>My Courses</a> UE24CS341A : Software Engineering</div>
+    <div id="CourseContentId"><table><tbody><tr onclick="${call}"><td onclick="${call}"><div>Introduction</div></td><td>35</td><td>2</td></tr></tbody></table></div></body></html>`);
+  assert.equal(readClasses(document).classes[0].name, 'Introduction');
+  const course = detectCourseName(document, '22902');
+  assert.equal(course, 'UE24CS341A : Software Engineering');
+  assert.equal(outputBase(course, 'Unit 1: Introduction to Software Engineering'), 'Software Engineering - Unit 1');
+});

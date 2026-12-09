@@ -102,6 +102,9 @@ export function formatSize(bytes) {
 
 // "<Course> - <Unit>" used for output names (B12: course included, Unicode kept).
 export function outputBase(courseName, unitName) {
-  const parts = [courseName, unitName].map((x) => String(x || '').trim()).filter(Boolean);
+  // "UE24CS341A : Software Engineering" + "Unit 1: Long title" -> "Software Engineering - Unit 1"
+  const course = String(courseName || '').replace(/^\s*[A-Z0-9]{6,}\s*:\s*/, '');
+  const unit = String(unitName || '').replace(/^\s*(unit\s*\d+)\s*:.*$/i, '$1');
+  const parts = [course, unit].map((x) => x.trim()).filter(Boolean);
   return sanitizeFilename(parts.join(' - ') || 'PESUmate export', 'PESUmate export', 100);
 }

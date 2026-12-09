@@ -9,14 +9,14 @@ export const DOC_RE = /downloadcoursedoc\('([^']+)'\)/;
 export const SLIDE_RE = /loadIframe\('([^']+)'/;
 const UUID_TAIL_RE = /\/([^/?#]+)(?:[?#].*)?$/;
 
-// Value of `id=` in the scan call; hypothesis from archives/core.js (verify: TEST-PLAN T-07).
+// Value of `id=` in the scan call, as used by the course table's column links.
 export const RESOURCE_TYPES = [
   { id: '2', label: 'Slides' },
   { id: '3', label: 'Notes' },
-  { id: '4', label: 'Q&A' },
   { id: '5', label: 'Assignments' },
   { id: '6', label: 'Question bank' },
-  { id: '8', label: 'References' },
+  { id: '7', label: 'Q&A' },
+  { id: '9', label: 'References' },
 ];
 
 export const OWN_TAB_ID = 'pesu-dl-tab-btn';
@@ -69,7 +69,8 @@ export function readClasses(doc) {
       subjectId: m[2],
       unitId: m[3] || null,
       classNo: m[4] || null,
-      name: clean(el.textContent) || 'Class ' + (classes.length + 1),
+      // The live site puts the handler on the whole table row; its first cell is the name.
+      name: clean((el.tagName === 'TR' && el.querySelector('td') ? el.querySelector('td') : el).textContent) || 'Class ' + (classes.length + 1),
     });
   }
   return { subjectId, classes };
@@ -87,6 +88,12 @@ export function classesForUnit(classes, unitId) {
 // Best-effort course title. PESU's markup for it is not known for sure, so try
 // a few likely places and fall back to the subject id. The user can edit it.
 export function detectCourseName(doc, subjectId) {
+  // Live site: "My Courses > CODE : Title", the title being the last text of the breadcrumb.
+  const crumb = doc.querySelector('.cmc_breadcrum');
+  if (crumb) {
+    const last = [...crumb.childNodes].map((n) => clean(n.textContent)).filter(Boolean).pop();
+    if (last && last.length >= 3 && last.length <= 120 && last !== 'My Courses') return last;
+  }
   const sels = [
     '#CourseContentId h4', '#CourseContentId h3', '.coursetitle', '.course-title', '.courseName',
     '#courseName', '.breadcrumb li.active', '.breadcrumb li:last-child', '.page-title', 'h3.title',
