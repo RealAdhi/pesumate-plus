@@ -107,7 +107,7 @@ export async function runExport(job, io) {
   const base = sanitizeFilename(job.base, 'PESUmate export', 100);
   const exp = {
     title: job.base,
-    subtitle: 'Exported with PESUmate+ on ' + today() + ' · ' + files.length + ' file' + (files.length === 1 ? '' : 's') + (job.courseName ? ' · ' + job.courseName : ''),
+    subtitle: 'Exported with PESUmate+ (adhi.fyi) on ' + today() + ' · ' + files.length + ' file' + (files.length === 1 ? '' : 's') + (job.courseName ? ' · ' + job.courseName : ''),
     groups,
   };
   const saved = [];

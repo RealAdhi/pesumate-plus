@@ -70,11 +70,41 @@ export function icon(name, scale = 2) {
   return svg(7, 7, d, scale, 'icon icon-' + name);
 }
 
-// The 2x2 block mark.
-export function logo() {
-  const el = document.createElement('span');
-  el.className = 'logo';
+// Pixel compass in PES orange and navy (our own drawing, not the university's emblem).
+const COMPASS = [
+  '.....nnnnn.....',
+  '...nnnnwnnnn...',
+  '..nnnoowoonnn..',
+  '.nnoooowoooonn.',
+  '.nnooowwwooonn.',
+  'nnooowwwwwooonn',
+  'nnoowwwnwwwoonn',
+  'nwwwwwnnnwwwwwn',
+  'nnoowwwnwwwoonn',
+  'nnooowwwwwooonn',
+  '.nnooowwwooonn.',
+  '.nnoooowoooonn.',
+  '..nnnoowoonnn..',
+  '...nnnnwnnnn...',
+  '.....nnnnn.....',
+];
+const COMPASS_COLOURS = { n: '#253067', o: '#f08228', w: '#fff' };
+
+export function logo(scale = 2) {
+  const el = document.createElementNS(NS, 'svg');
+  el.setAttribute('viewBox', '0 0 15 15');
+  el.setAttribute('width', String(15 * scale));
+  el.setAttribute('height', String(15 * scale));
+  el.setAttribute('shape-rendering', 'crispEdges');
   el.setAttribute('aria-hidden', 'true');
-  el.append(document.createElement('i'), document.createElement('i'), document.createElement('i'), document.createElement('i'));
+  el.setAttribute('class', 'logo');
+  for (const [key, fill] of Object.entries(COMPASS_COLOURS)) {
+    let d = '';
+    COMPASS.forEach((r, y) => [...r].forEach((c, x) => { if (c === key) d += dot(x, y); }));
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', fill);
+    el.append(p);
+  }
   return el;
 }

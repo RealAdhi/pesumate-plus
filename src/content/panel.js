@@ -35,6 +35,7 @@ export function createPanel(runner) {
   };
 
   // ── Elements ──
+  const link = (text, href) => h('a', { href, target: '_blank', rel: 'noopener noreferrer', text });
   const title = h('div', { class: 'title', text: 'PESUmate' });
   const course = h('div', { class: 'course' });
   const themeBtn = h('button', { class: 'icon-btn theme-btn' });
@@ -101,7 +102,8 @@ export function createPanel(runner) {
     h('div', { class: 'body' },
       h('div', { class: 'list-head' }, h('label', null, selAll, listCount), retryBtn),
       list,
-      h('div', { class: 'note', text: 'Unofficial. Files are processed in your browser only.' })),
+      h('div', { class: 'note' }, 'Unofficial. Files are processed in your browser only.', h('br'),
+        'Made by ', link('adhi.fyi', 'https://adhi.fyi'), ' - ', link('GitHub', 'https://github.com/RealAdhi/pesumate-plus'))),
     h('div', { class: 'foot' },
       summary, typesSet, outSet,
       h('label', { class: 'name-row' }, 'Name', nameInput),
