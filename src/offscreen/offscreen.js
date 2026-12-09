@@ -150,6 +150,15 @@ const imageCodec = {
   },
 };
 
+// PowerPoint slides as pictures (slides.js, loaded for the first deck only).
+async function renderDeck(bytes, options) {
+  const { renderDeck: render } = await import(chrome.runtime.getURL('slides.js'));
+  return render(bytes, {
+    ...options,
+    pdfjs: { moduleUrl: chrome.runtime.getURL('pdfjs/pdf.min.mjs'), workerUrl: chrome.runtime.getURL('pdfjs/pdf.worker.min.mjs') },
+  });
+}
+
 // "Open in Folio": park the bundle, open the reader, wait for it to say it has it.
 const waiting = new Map(); // token -> resolve(ok)
 async function handoff(bytes, name) {
@@ -188,6 +197,7 @@ async function startExport(msg) {
       toPng,
       imageCodec,
       handoff,
+      renderDeck,
     });
     emit({ type: 'done', result: { ...result, relay: state.relay } });
   } catch (e) {

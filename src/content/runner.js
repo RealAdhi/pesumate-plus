@@ -2,7 +2,7 @@
 // and shows their progress. The page only does what needs the page: reading
 // the DOM and, as a fallback, fetching files with the site's own origin.
 import { fetchWithRetry } from '../core/net.js';
-import { OUTPUTS, FLAGS } from '../engine/options.js';
+import { OUTPUTS, FLAGS, KINDS } from '../engine/options.js';
 
 const jobs = new Map(); // jobId -> {resolve, reject, onItem, onProgress}
 
@@ -71,11 +71,12 @@ async function start(message, handlers) {
   return { jobId, promise: p };
 }
 
-const pick = (it) => ({ uuid: it.uuid, url: it.url, title: it.title, className: it.className, classIndex: it.classIndex, kind: it.kind });
+const pick = (it) => ({ uuid: it.uuid, url: it.url, title: it.title, className: it.className, classIndex: it.classIndex, kind: it.kind, typeId: it.typeId });
 
 export const runner = {
   outputs: OUTPUTS,
   flags: FLAGS,
+  kinds: KINDS,
   async downloadOne(item, dark) {
     const { promise } = await start({ type: 'pm:download-one', item: pick(item), dark }, {});
     return promise;
@@ -84,7 +85,7 @@ export const runner = {
     const { jobId, promise } = await start(
       {
         type: 'pm:export',
-        job: { base: job.base, courseName: job.courseName, unitName: job.unitName, items: job.items.map(pick), outputs: job.outputs, flags: job.flags, openFolio: job.openFolio },
+        job: { base: job.base, courseName: job.courseName, unitName: job.unitName, items: job.items.map(pick), outputs: job.outputs, sets: job.sets, flags: job.flags, openFolio: job.openFolio },
       },
       { onItem: job.onItem, onProgress: job.onProgress },
     );

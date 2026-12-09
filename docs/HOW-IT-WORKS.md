@@ -74,3 +74,15 @@ Content types (`id`): 2 Slides, 3 Notes, 5 Assignments, 6 Question bank, 7 Q&A, 
 
 pdf-lib (MIT), fflate (MIT), pdf.js (Apache-2.0, loaded only when PDF text is needed). Dev only:
 esbuild, linkedom. The OOXML reader and DOCX writer are our own.
+
+## PowerPoint
+
+- The panel reads the first few KB of each file (`src/content/probe.js`) to know its type, then
+  stops the request. Formats the selection cannot produce are greyed out.
+- `src/offscreen/slides.js` (built as `slides.js`, loaded for the first deck only) draws each slide
+  as HTML with `@aiden0z/pptx-renderer`, photographs it with `modern-screenshot`, and
+  `buildSlidesPdf` puts one picture on each page. Outside links in a deck are not loaded.
+- The offscreen page never paints, so animation frames and picture decoding are stubbed there;
+  without that every slide waits for a timeout.
+- Merged PPTX (`src/engine/pptx-merge.js`) copies each deck's slides, layouts and masters into the
+  first deck.

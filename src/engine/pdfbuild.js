@@ -317,6 +317,22 @@ async function newDocument(title) {
   return { doc, fonts, clean: makeSanitizer(fonts.reg) };
 }
 
+/** A deck as PDF: one page per slide picture. pages: [{width, height, jpeg}] (points). */
+export async function buildSlidesPdf(title, pages) {
+  const doc = await PDFDocument.create();
+  doc.setTitle(title);
+  doc.setCreator('PESUmate+');
+  doc.setProducer('PESUmate+ (pdf-lib)');
+  // Same input, same bytes: Folio files notes under the PDF's hash.
+  doc.setCreationDate(new Date(0));
+  doc.setModificationDate(new Date(0));
+  for (const p of pages) {
+    const image = await doc.embedJpg(p.jpeg);
+    doc.addPage([p.width, p.height]).drawImage(image, { x: 0, y: 0, width: p.width, height: p.height });
+  }
+  return doc.save();
+}
+
 /** One non-PDF file as its own PDF (for readers that only take PDF). Null if it cannot be drawn. */
 export async function buildDeckPdf(f, opts = {}) {
   const { doc, fonts, clean } = await newDocument(f.title);

@@ -5,7 +5,8 @@
 - Machine Learning Unit 2: slides, notes, question bank, Q&A and references (13 PDF, 14 Word files)
 
 ## Not yet checked on the live site
-- A real `.pptx` file (both courses serve their slides as PDF)
+- A whole PowerPoint unit exported on the real site with the installed extension (tested on real
+  decks outside it)
 - Assignments, session expiry, switching courses mid-scan, very large units
 - `npm run e2e` since the panel redesign (the same flow is driven by hand in Edge)
 
