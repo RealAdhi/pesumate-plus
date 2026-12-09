@@ -1,5 +1,5 @@
 // Synthetic model of a PESU Academy course page, built from what the code and
-// docs reveal (memory/CONTEXT.md §3). Used by the Node tests and the e2e server.
+// docs reveal (docs/HOW-IT-WORKS.md). Used by the Node tests and the e2e server.
 // All names/ids are made up.
 
 export const SUBJECT = '22902';
