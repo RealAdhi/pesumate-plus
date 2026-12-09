@@ -13,6 +13,7 @@
     "https://www.pesuacademy.com/*",
     "https://files.pesuacademy.com/*"
   ],
+  "externally_connectable": { "matches": ["https://youngcaptainkeos.github.io/Folio/*"] },
   "background": { "service_worker": "sw.js", "type": "module" },
   "declarative_net_request": {
     "rule_resources": [{ "id": "cors_rules", "enabled": true, "path": "rules.json" }]

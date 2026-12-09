@@ -20,6 +20,8 @@
 |---|---|
 | **Merged PDF** | contents page and bookmarks; PowerPoint and Word become simplified pages |
 | **ZIP** | original files, one folder per class |
+| **Folio backup (.folio)** | one study collection with separate decks for Folio Web and desktop |
+| **Open in Folio Web** | opens the selected decks in a new Folio Web tab |
 | **Markdown, text, DOCX** | structured text for notes apps and LLMs |
 
 Pick files, pick formats, press Export. Light and dark themes.
@@ -35,7 +37,12 @@ Then open `chrome://extensions`, turn on **Developer mode**, press **Load unpack
 `dist/`. Open a course and press the **PESUmate** button at the bottom right.
 
 ## Private by design
-Everything runs in your browser and talks only to PESU Academy. No analytics, no servers.
+PESUmate+ downloads course files from PESU Academy and builds exports in your browser.
+**Open in Folio Web** sends the collection directly to the new Folio tab through Chrome
+extension messaging. The extension does not upload the decks or pass along your PESU login.
+If Folio Web cannot receive the collection, PESUmate+ downloads a `.folio` backup.
+Existing PDFs are preserved. Supported Office files become simplified PDFs; use ZIP
+to keep the original files, including formats Folio cannot open.
 
 ## More
 [How it works](docs/HOW-IT-WORKS.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](docs/CHANGELOG.md)

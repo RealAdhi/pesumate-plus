@@ -10,6 +10,7 @@ import { parseDocx } from './docx-read.js';
 import { extractPdf } from './pdftext.js';
 import { buildMergedPdf } from './pdfbuild.js';
 import { buildZip } from './zip.js';
+import { buildFolio } from './folio.js';
 import { renderMarkdown, renderText, kindLabel } from './render-text.js';
 import { buildDocx } from './docx-write.js';
 
@@ -37,6 +38,7 @@ export async function runExport(job, io) {
   const flags = new Set(job.flags || []);
   const items = job.items;
   const used = new Map();
+  const needFolio = outputs.has('folio') || outputs.has('folio-web');
   const needText = outputs.has('md') || outputs.has('txt') || outputs.has('docx');
   let done = 0;
   const check = () => { if (signal && signal.aborted) throw new PmError('cancelled', 'Cancelled'); };
@@ -73,9 +75,9 @@ export async function runExport(job, io) {
     const f = files[i];
     io.onProgress(65 + (i / files.length) * 15, 'Reading ' + f.fileName);
     try {
-      if (f.type.kind === 'pptx' && (needText || outputs.has('pdf'))) f.model = parsePptx(f.bytes);
-      else if (f.type.kind === 'docx' && (needText || outputs.has('pdf'))) f.model = parseDocx(f.bytes);
-      else if (f.type.kind === 'pdf' && (needText || (f.encrypted && outputs.has('pdf')))) {
+      if (f.type.kind === 'pptx' && (needText || needFolio || outputs.has('pdf'))) f.model = parsePptx(f.bytes);
+      else if (f.type.kind === 'docx' && (needText || needFolio || outputs.has('pdf'))) f.model = parseDocx(f.bytes);
+      else if (f.type.kind === 'pdf' && (needText || (f.encrypted && (needFolio || outputs.has('pdf'))))) {
         if (!pdfjs) pdfjs = await io.loadPdfjs();
         f.model = await extractPdf(f.bytes, pdfjs);
       }
@@ -114,7 +116,7 @@ export async function runExport(job, io) {
   const save = async (bytes, name, mime) => {
     check();
     const r = await io.save(bytes, name, mime);
-    saved.push({ name: (r && r.name) || name, size: bytes.byteLength });
+    saved.push({ name: (r && r.name) || name, size: bytes.byteLength ?? bytes.size });
   };
   const status = new Map();
 
@@ -134,6 +136,26 @@ export async function runExport(job, io) {
     const entries = files.map((f) => ({ path: f.zipPath, bytes: f.bytes }));
     entries.push({ path: 'INDEX.txt', bytes: enc.encode(index.join('\r\n') + '\r\n') });
     await save(buildZip(entries), base + ' - Files.zip', 'application/zip');
+  }
+  check();
+  let folioOpened = false;
+  if (needFolio) {
+    io.onProgress(90, 'Preparing Folio decks…');
+    const { blob, skipped } = await buildFolio(exp, { notes: flags.has('notes'), toPng: io.toPng }, check);
+    for (const problem of skipped) problems.push({ item: problem, reason: problem.reason });
+    if (blob) {
+      if (outputs.has('folio')) await save(blob, base + '.folio', 'application/octet-stream');
+      if (outputs.has('folio-web')) {
+        check();
+        try {
+          await io.openFolio(blob);
+          folioOpened = true;
+        } catch (error) {
+          problems.push({ item: { title: 'Folio Web' }, reason: errMsg(error) });
+          if (!outputs.has('folio')) await save(blob, base + '.folio', 'application/octet-stream');
+        }
+      }
+    }
   }
   check();
   if (outputs.has('md')) {
@@ -179,5 +201,5 @@ export async function runExport(job, io) {
     io.onItem(f.uuid, cls, text);
   }
   io.onProgress(100, 'Saved');
-  return { saved, problems: problems.map((p) => ({ title: p.item.title, reason: p.reason })) };
+  return { saved, folioOpened, problems: problems.map((p) => ({ title: p.item.title, reason: p.reason })) };
 }

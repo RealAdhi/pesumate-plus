@@ -289,12 +289,18 @@ export function createPanel(runner) {
       setProgress(null);
       const kinds = result.saved.map((o) => o.name.split('.').pop().toUpperCase() + (o.size ? ' ' + formatSize(o.size) : ''));
       const lines = kinds.length ? ['Saved ' + kinds.join(' · ')] : [];
-      if (result.problems && result.problems.length) lines.push(result.problems.length + ' file(s) need attention - see list');
+      if (result.folioOpened) lines.push('Folio Web opened in a new tab.');
+      if (result.problems?.length) {
+        if (state.outputs.has('folio') || state.outputs.has('folio-web')) {
+          lines.push(...result.problems.map(problem => problem.title + ': ' + problem.reason));
+        } else lines.push(result.problems.length + ' file(s) need attention - see list');
+      }
       if (result.relay) lines.push('(files were fetched through the page - direct download was refused)');
       if (result.saved.length) lines.push('in Downloads/PESUmate/' + base.replace(/[<>:"/\\|?*]/g, '_'));
       summary.textContent = lines.join('\n') || 'Nothing was saved';
       summary.hidden = false;
-      setStatus(result.saved.length ? 'Done · export again any time' : 'No output produced', result.saved.length ? '' : 'error');
+      const produced = result.saved.length || result.folioOpened;
+      setStatus(produced ? 'Done · export again any time' : 'No output produced', produced ? '' : 'error');
     } catch (e) {
       setProgress(null);
       if (e && (e.name === 'AbortError' || e.code === 'cancelled')) setStatus('Cancelled', 'warn');
