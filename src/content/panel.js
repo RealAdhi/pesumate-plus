@@ -6,12 +6,13 @@ import { pixel, icon, logo } from './pixel.js';
 import { loadPrefs, savePrefs, systemTheme } from './prefs.js';
 import css from './panel.css';
 import { scanUnit } from './scan.js';
+import { DARK_FLAG } from '../engine/options.js';
 import { activeUnit, RESOURCE_TYPES } from '../core/scrape.js';
 import { errMsg } from '../core/errors.js';
 import { outputBase, formatSize } from '../core/names.js';
 
 const cache = new Map(); // key: subjectId:unitId:types (B02)
-const CHIP_COLOURS = { pdf: 'coral', zip: 'tan', md: 'lavender', txt: 'mint', docx: 'blue' };
+const CHIP_COLOURS = { folio: 'acid', pdf: 'coral', zip: 'tan', md: 'lavender', txt: 'mint', docx: 'blue' };
 
 export function createPanel(runner) {
   const host = h('div', { id: 'pesumate-root' });
@@ -32,6 +33,7 @@ export function createPanel(runner) {
     flags: new Set(prefs.flags || (runner.flags || []).filter((o) => o.default).map((o) => o.id)),
     theme: prefs.theme || systemTheme(),
     nameEdited: false,
+    dark: prefs.dark !== false,
   };
 
   // ── Elements ──
@@ -86,6 +88,16 @@ export function createPanel(runner) {
   const outSet = h('fieldset', null, h('legend', { text: 'Export as' }),
     h('div', { class: 'chips' }, outBoxes), flagBoxes.length ? h('div', { class: 'flags' }, flagBoxes) : null);
 
+  // Dark slides: on unless switched off.
+  const darkBox = h('input', { type: 'checkbox', checked: state.dark, role: 'switch' });
+  darkBox.addEventListener('change', () => { state.dark = darkBox.checked; savePrefs({ dark: state.dark }); });
+  const darkRow = h('label', { class: 'switch' }, darkBox, h('span', { class: 'track', 'aria-hidden': 'true' }),
+    h('span', null, h('b', { text: 'Dark slides' }), h('small', { text: 'PDFs are saved in dark mode' })));
+  const flagList = () => [...state.flags, ...(state.dark ? [DARK_FLAG] : [])];
+
+  const folioBtn = h('button', { class: 'secondary folio', disabled: true }, pixel('Open in Folio'));
+  const folioNote = h('div', { class: 'folio-note', text: 'Read, annotate and track progress. Folio has its own dark mode.' });
+
   const exportLabel = h('span');
   const exportBtn = h('button', { class: 'primary', disabled: true }, exportLabel);
   const cancelBtn = h('button', { class: 'secondary', hidden: true }, pixel('Cancel'));
@@ -105,9 +117,11 @@ export function createPanel(runner) {
       h('div', { class: 'note' }, 'Unofficial. Files are processed in your browser only.', h('br'),
         'Made by ', link('adhi.fyi', 'https://adhi.fyi'), ' - ', link('GitHub', 'https://github.com/RealAdhi/pesumate-plus'))),
     h('div', { class: 'foot' },
-      summary, typesSet, outSet,
+      summary, typesSet, outSet, darkRow,
       h('label', { class: 'name-row' }, 'Name', nameInput),
-      h('div', { class: 'actions' }, exportBtn, cancelBtn)));
+      h('div', { class: 'actions' }, exportBtn, cancelBtn),
+      h('div', { class: 'or', text: 'or study it' }),
+      h('div', { class: 'actions' }, folioBtn), folioNote));
   const launcher = h('button', { class: 'launcher', 'aria-label': 'Open PESUmate', 'aria-expanded': 'false' }, logo(), pixel('PESUmate'));
   const wrap = h('div', { class: 'pm', 'data-theme': state.theme }, launcher, panel);
   root.append(wrap);
@@ -146,6 +160,7 @@ export function createPanel(runner) {
   function updateExportBtn() {
     const n = state.selected.size;
     exportBtn.disabled = !!state.job || !state.scan || !n || !state.outputs.size;
+    folioBtn.disabled = !!state.job || !state.scan || !n;
     const text = state.job ? 'Exporting...' : n && state.scan && n < state.scan.items.length ? 'Export ' + n + ' files' : 'Export unit';
     if (exportLabel.textContent !== text) exportLabel.replaceChildren(pixel(text));
     refreshBtn.disabled = !!state.job || !!state.scanCtrl;
@@ -262,10 +277,11 @@ export function createPanel(runner) {
   }
 
   // ── Export ──
-  async function runExport() {
+  async function runExport(toFolio) {
     if (state.job || !state.scan) return;
     const items = state.scan.items.filter((i) => state.selected.has(i.uuid));
-    if (!items.length || !state.outputs.size) return;
+    const outputs = toFolio ? ['folio'] : [...state.outputs];
+    if (!items.length || !outputs.length) return;
     const ctrl = new AbortController();
     state.job = { ctrl };
     cancelBtn.hidden = false;
@@ -280,8 +296,9 @@ export function createPanel(runner) {
         courseName: state.scan.courseName,
         unitName: state.scan.unit ? state.scan.unit.name : '',
         items,
-        outputs: [...state.outputs],
-        flags: [...state.flags],
+        outputs,
+        flags: flagList(),
+        openFolio: toFolio,
         signal: ctrl.signal,
         onItem: (uuid, cls, text) => setItem(uuid, cls, text),
         onProgress: (pct, text) => { setProgress(pct); if (text) setStatus(text); },
@@ -291,10 +308,12 @@ export function createPanel(runner) {
       const lines = kinds.length ? ['Saved ' + kinds.join(' · ')] : [];
       if (result.problems && result.problems.length) lines.push(result.problems.length + ' file(s) need attention - see list');
       if (result.relay) lines.push('(files were fetched through the page - direct download was refused)');
+      if (result.opened) lines.unshift('Sent to Folio - look for the new tab');
       if (result.saved.length) lines.push('in Downloads/PESUmate/' + base.replace(/[<>:"/\\|?*]/g, '_'));
       summary.textContent = lines.join('\n') || 'Nothing was saved';
       summary.hidden = false;
-      setStatus(result.saved.length ? 'Done · export again any time' : 'No output produced', result.saved.length ? '' : 'error');
+      const ok = result.saved.length || result.opened;
+      setStatus(ok ? 'Done · export again any time' : 'No output produced', ok ? '' : 'error');
     } catch (e) {
       setProgress(null);
       if (e && (e.name === 'AbortError' || e.code === 'cancelled')) setStatus('Cancelled', 'warn');
@@ -313,7 +332,7 @@ export function createPanel(runner) {
     btn.disabled = true; // B26
     setItem(it.uuid, 'busy', 'downloading…');
     try {
-      const r = await runner.downloadOne(it);
+      const r = await runner.downloadOne(it, state.dark);
       setItem(it.uuid, 'ok', 'saved ' + (r && r.name ? r.name.split('.').pop().toUpperCase() : ''));
     } catch (e) {
       setItem(it.uuid, 'bad', errMsg(e));
@@ -322,7 +341,8 @@ export function createPanel(runner) {
     }
   }
 
-  exportBtn.addEventListener('click', runExport);
+  exportBtn.addEventListener('click', () => runExport(false));
+  folioBtn.addEventListener('click', () => runExport(true));
   cancelBtn.addEventListener('click', () => { if (state.job) { state.job.ctrl.abort(); if (runner.cancel) runner.cancel(); } });
   refreshBtn.addEventListener('click', () => rescan(true));
   retryBtn.addEventListener('click', () => rescan(true, true));

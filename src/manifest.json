@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PESUmate+",
-  "version": "2.0.0",
-  "description": "Unofficial. Export a PESU Academy course unit as merged PDF, ZIP, Markdown, text or DOCX. Runs in your browser.",
+  "version": "2.1.0",
+  "description": "Unofficial. Export a PESU Academy course unit as PDF (dark mode too), ZIP, Folio, Markdown, text or DOCX.",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -21,6 +21,17 @@
     {
       "matches": ["https://www.pesuacademy.com/Academy/*"],
       "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://youngcaptainkeos.github.io/Folio/*"],
+      "js": ["folio-page.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://youngcaptainkeos.github.io/Folio/*"],
+      "js": ["folio-bridge.js"],
       "run_at": "document_idle"
     }
   ],

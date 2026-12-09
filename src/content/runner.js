@@ -76,15 +76,15 @@ const pick = (it) => ({ uuid: it.uuid, url: it.url, title: it.title, className: 
 export const runner = {
   outputs: OUTPUTS,
   flags: FLAGS,
-  async downloadOne(item) {
-    const { promise } = await start({ type: 'pm:download-one', item: pick(item) }, {});
+  async downloadOne(item, dark) {
+    const { promise } = await start({ type: 'pm:download-one', item: pick(item), dark }, {});
     return promise;
   },
   async exportUnit(job) {
     const { jobId, promise } = await start(
       {
         type: 'pm:export',
-        job: { base: job.base, courseName: job.courseName, unitName: job.unitName, items: job.items.map(pick), outputs: job.outputs, flags: job.flags },
+        job: { base: job.base, courseName: job.courseName, unitName: job.unitName, items: job.items.map(pick), outputs: job.outputs, flags: job.flags, openFolio: job.openFolio },
       },
       { onItem: job.onItem, onProgress: job.onProgress },
     );

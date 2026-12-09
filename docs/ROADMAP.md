@@ -7,7 +7,8 @@ One course, Unit 1, Slides only: 12 files in 11 classes matched the page; all fi
 - PPTX and DOCX conversion on real course files
 - Notes, Assignments, Question bank, Q&A, References
 - Switching units and courses mid-scan, session expiry, very large units
-- `npm run e2e` since the panel redesign
+- `npm run e2e` since the panel redesign (the same flow was driven by hand in Edge)
+- Dark slides and Open in Folio on a PowerPoint-based course
 
 ## Known limits
 - Simplified PDF pages draw Latin text only; MD, TXT and DOCX keep every script
@@ -15,9 +16,11 @@ One course, Unit 1, Slides only: 12 files in 11 classes matched the page; all fi
 - Legacy `.ppt` / `.doc` stay unconverted in the ZIP
 - Encrypted PDFs are shown as text; the original is in the ZIP
 - Export covers one unit at a time
+- Dark mode covers PDF output; PPTX and DOCX originals are unchanged
 
 ## Ideas
-- Export a `.folio` study bundle ([Folio](https://github.com/youngcaptainkeos/folio))
+- One-click install from the Chrome Web Store
+- Hand a unit to the Folio desktop and mobile apps
 - Whole-course export
 - Remember what was already downloaded
 

@@ -13,7 +13,8 @@ A Chrome MV3 extension that exports a PESU Academy course unit. Read
 ## Rules
 1. Keep `LICENSE` (MIT, Mohit Paddhariya) and the README credit. Never rewrite upstream history.
 2. Everything stays in the browser: no telemetry, no third-party servers, no remote code. Network
-   access only to `www.pesuacademy.com` and `files.pesuacademy.com`.
+   requests only to `www.pesuacademy.com` and `files.pesuacademy.com`; "Open in Folio" passes
+   files to the Folio page inside the browser.
 3. Never log or commit credentials, SRNs, names, marks or other student data.
 4. Be gentle with PESU servers: at most 4 requests at once, with timeouts and backoff. Never call
    `/Academy/a/i/*` (admin, returns 403 for students).

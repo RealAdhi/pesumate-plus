@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.0
+- Dark slides, on by default: PDFs are rewritten in dark mode, photos untouched
+- Open in Folio: one button opens the unit in the Folio study reader
+- `.folio` export
+- One-line install for Windows, macOS and Linux
+
 ## 2.0.0
 - Pixel-style panel with light and dark themes, opened from a floating button; new compass logo
 - Outputs: merged PDF with contents and bookmarks, ZIP by class, Markdown, text, DOCX
