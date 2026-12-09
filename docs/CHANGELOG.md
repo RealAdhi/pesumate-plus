@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+- PowerPoint slides become real slide pictures in the PDF, in Folio and in the ZIP: graphs, tables
+  and equations look like the slide (the old simplified pages left them blank or broken)
+- New: Merged PPTX, and PDF or PowerPoint inside the ZIP
+- Slides and Notes have separate format rows and are saved as separate files
+- Formats that cannot be made from the selected files are greyed out
+- Removed Assignments, Question bank, Q&A, References and the Speaker notes option
+
 ## 2.1.2
 - Open in Folio uses Folio's own PESUmate+ receiver (added by Shashank Keshava Murthy). Fixes the
   failed-transfer message and the blocked "leave page" warning; the extension no longer runs on the

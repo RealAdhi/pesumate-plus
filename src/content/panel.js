@@ -6,13 +6,14 @@ import { pixel, icon, logo } from './pixel.js';
 import { loadPrefs, savePrefs, systemTheme } from './prefs.js';
 import css from './panel.css';
 import { scanUnit } from './scan.js';
-import { DARK_FLAG } from '../engine/options.js';
+import { DARK_FLAG, blocked } from '../engine/options.js';
+import { probeItems } from './probe.js';
 import { activeUnit, RESOURCE_TYPES } from '../core/scrape.js';
 import { errMsg } from '../core/errors.js';
 import { outputBase, formatSize } from '../core/names.js';
 
 const cache = new Map(); // key: subjectId:unitId:types (B02)
-const CHIP_COLOURS = { folio: 'acid', pdf: 'coral', zip: 'tan', md: 'lavender', txt: 'mint', docx: 'blue' };
+const CHIP_COLOURS = { folio: 'acid', pdf: 'coral', pptx: 'yellow', zip: 'tan', md: 'lavender', txt: 'mint', docx: 'blue' };
 
 export function createPanel(runner) {
   const host = h('div', { id: 'pesumate-root' });
@@ -29,7 +30,9 @@ export function createPanel(runner) {
     pendingRescan: false,
     selected: new Set(),
     types: new Set(['2']),
-    outputs: new Set(prefs.outputs || runner.outputs.filter((o) => o.default).map((o) => o.id)),
+    picked: Object.fromEntries(runner.kinds.map((k) => [k.id, new Set((prefs.picked && prefs.picked[k.id]) || ['pdf'])])),
+    zipAs: prefs.zipAs === 'pptx' ? 'pptx' : 'pdf',
+    probing: false,
     flags: new Set(prefs.flags || (runner.flags || []).filter((o) => o.default).map((o) => o.id)),
     theme: prefs.theme || systemTheme(),
     nameEdited: false,
@@ -56,38 +59,84 @@ export function createPanel(runner) {
   };
   const toggle = (set, id, on) => { if (on) set.add(id); else set.delete(id); };
 
-  const typesSummary = h('summary');
-  const typeBoxes = RESOURCE_TYPES.map((t) => {
+  // Slides and Notes only; each has its own row of formats below.
+  const kindTypes = runner.kinds.map((k) => RESOURCE_TYPES.find((t) => t.id === k.typeId));
+  const typeBoxes = kindTypes.map((t) => {
     const cb = checkbox(state.types.has(t.id), (on) => {
       toggle(state.types, t.id, on);
       if (!state.types.size) { state.types.add('2'); typeBoxes[0].cb.checked = true; }
-      describeTypes();
       if (state.open && !state.job) rescan(false);
     });
     return { t, cb, el: h('label', { class: 'chip' }, cb, t.label) };
   });
-  function describeTypes() {
-    typesSummary.textContent = 'Include: ' + RESOURCE_TYPES.filter((t) => state.types.has(t.id)).map((t) => t.label).join(', ');
-  }
-  describeTypes();
-  const typesSet = h('details', null, typesSummary,
-    h('fieldset', null, h('legend', { class: 'sr', text: 'Content types' }), h('div', { class: 'chips' }, typeBoxes.map((x) => x.el))));
+  const typesSet = h('fieldset', { class: 'types' }, h('legend', { text: 'Include' }), h('div', { class: 'chips' }, typeBoxes.map((x) => x.el)));
 
-  const outBoxes = runner.outputs.map((o) => {
-    const cb = checkbox(state.outputs.has(o.id), (on) => {
-      toggle(state.outputs, o.id, on);
-      savePrefs({ outputs: [...state.outputs] });
-      updateExportBtn();
+  const formatSets = runner.kinds.map((kind) => {
+    const picked = state.picked[kind.id];
+    const remember = () => savePrefs({ picked: Object.fromEntries(Object.entries(state.picked).map(([k, v]) => [k, [...v]])) });
+    const boxes = kind.outputs.map((id) => {
+      const o = runner.outputs.find((x) => x.id === id);
+      const cb = checkbox(picked.has(id), (on) => { toggle(picked, id, on); remember(); refreshFormats(); });
+      return { id, o, cb, el: h('label', { class: 'chip', style: '--cat: var(--' + (CHIP_COLOURS[id] || 'yellow') + ')' }, cb, o.label) };
     });
-    return h('label', { class: 'chip', title: o.hint || '', style: '--cat: var(--' + (CHIP_COLOURS[o.id] || 'yellow') + ')' }, cb, o.label);
+    // Which files go in the ZIP when the slides are PowerPoint.
+    let zip = null;
+    if (kind.outputs.includes('pptx')) {
+      const radios = [['pdf', 'PDF'], ['pptx', 'PowerPoint']].map(([value, label]) => {
+        const input = h('input', { type: 'radio', name: 'pm-zip-' + kind.id, value, checked: state.zipAs === value });
+        input.addEventListener('change', () => { state.zipAs = value; savePrefs({ zipAs: value }); });
+        return { value, input, el: h('label', null, input, label) };
+      });
+      zip = { radios, el: h('div', { class: 'flags zip-as' }, h('span', { text: 'ZIP files as' }), radios.map((r) => r.el)) };
+    }
+    const why = h('div', { class: 'why' });
+    const el = h('fieldset', { class: 'formats ' + kind.id }, h('legend', { text: kind.label + ' as' }),
+      h('div', { class: 'chips' }, boxes.map((b) => b.el)), zip && zip.el, why);
+    return { kind, picked, boxes, zip, why, el };
   });
   const flagBoxes = (runner.flags || []).map((o) => {
     const cb = checkbox(state.flags.has(o.id), (on) => { toggle(state.flags, o.id, on); savePrefs({ flags: [...state.flags] }); });
     return h('label', { title: o.hint || '' }, cb, o.label);
   });
-  const outSet = h('fieldset', null, h('legend', { text: 'Export as' }),
-    h('div', { class: 'chips' }, outBoxes), flagBoxes.length ? h('div', { class: 'flags' }, flagBoxes) : null);
+  const flagRow = h('div', { class: 'flags md-flags' }, flagBoxes);
 
+  const selectedItems = () => (state.scan ? state.scan.items.filter((i) => state.selected.has(i.uuid)) : []);
+  // What would be exported: per kind, the ticked formats that its files allow.
+  const chosenSets = () => formatSets.flatMap((f) => {
+    const files = selectedItems().filter((i) => i.typeId === f.kind.typeId);
+    const formats = files.map((i) => i.format || 'unknown');
+    const outputs = f.kind.outputs.filter((id) => f.picked.has(id) && !blocked(id, formats));
+    return files.length && outputs.length ? [{ typeId: f.kind.typeId, label: f.kind.label, outputs, zipAs: f.zip ? state.zipAs : 'pdf' }] : [];
+  });
+
+  function refreshFormats() {
+    const selected = selectedItems();
+    for (const f of formatSets) {
+      const files = selected.filter((i) => i.typeId === f.kind.typeId);
+      const formats = files.map((i) => i.format || 'unknown');
+      f.el.hidden = state.scan ? !files.length : !state.types.has(f.kind.typeId);
+      const reasons = new Map();
+      for (const b of f.boxes) {
+        const why = files.length ? blocked(b.id, formats) : '';
+        b.cb.disabled = !!why || !!state.job;
+        b.cb.checked = f.picked.has(b.id) && !why;
+        b.el.classList.toggle('off', !!why);
+        b.el.title = why ? (why === 'PowerPoint' ? 'Not for PowerPoint files' : 'Only when every file is PowerPoint') : b.o.hint || '';
+        if (why) reasons.set(why, [...(reasons.get(why) || []), b.o.label]);
+      }
+      f.why.textContent = [
+        reasons.has('PowerPoint') ? reasons.get('PowerPoint').join(', ') + ': not for PowerPoint files.' : '',
+        reasons.has('needs PowerPoint') ? 'Merged PPTX: only when every file is PowerPoint.' : '',
+      ].filter(Boolean).join(' ');
+      if (f.zip) {
+        const anyPptx = formats.includes('pptx');
+        f.zip.el.hidden = !f.picked.has('zip') || !anyPptx;
+        for (const r of f.zip.radios) r.input.disabled = !!state.job;
+      }
+    }
+    flagRow.hidden = !chosenSets().some((s) => s.outputs.includes('md'));
+    updateExportBtn();
+  }
   // Dark slides: on unless switched off.
   const darkBox = h('input', { type: 'checkbox', checked: state.dark, role: 'switch' });
   darkBox.addEventListener('change', () => { state.dark = darkBox.checked; savePrefs({ dark: state.dark }); });
@@ -117,7 +166,7 @@ export function createPanel(runner) {
       h('div', { class: 'note' }, 'Unofficial. Files are processed in your browser only.', h('br'),
         'Made by ', link('adhi.fyi', 'https://adhi.fyi'), ' - ', link('GitHub', 'https://github.com/RealAdhi/pesumate-plus'))),
     h('div', { class: 'foot' },
-      summary, typesSet, outSet, darkRow,
+      summary, typesSet, formatSets.map((f) => f.el), flagRow, darkRow,
       h('label', { class: 'name-row' }, 'Name', nameInput),
       h('div', { class: 'actions' }, exportBtn, cancelBtn),
       h('div', { class: 'or', text: 'or study it' }),
@@ -159,9 +208,10 @@ export function createPanel(runner) {
   }
   function updateExportBtn() {
     const n = state.selected.size;
-    exportBtn.disabled = !!state.job || !state.scan || !n || !state.outputs.size;
-    folioBtn.disabled = !!state.job || !state.scan || !n;
-    const text = state.job ? 'Exporting...' : n && state.scan && n < state.scan.items.length ? 'Export ' + n + ' files' : 'Export unit';
+    const busy = !!state.job || !state.scan || state.probing || !n;
+    exportBtn.disabled = busy || !chosenSets().length;
+    folioBtn.disabled = busy;
+    const text = state.job ? 'Exporting...' : n && state.scan && n < state.scan.items.length ? 'Export ' + n + (n === 1 ? ' file' : ' files') : 'Export unit';
     if (exportLabel.textContent !== text) exportLabel.replaceChildren(pixel(text));
     refreshBtn.disabled = !!state.job || !!state.scanCtrl;
     typeBoxes.forEach((x) => { x.cb.disabled = !!state.job; });
@@ -190,7 +240,7 @@ export function createPanel(runner) {
       cb.addEventListener('change', () => {
         if (cb.checked) state.selected.add(it.uuid); else state.selected.delete(it.uuid);
         selAll.checked = state.selected.size === res.items.length;
-        updateExportBtn();
+        refreshFormats();
       });
       const s = h('span', { class: 's' });
       const dl = h('button', { class: 'dl', title: 'Download this file', 'aria-label': 'Download ' + it.title }, icon('down'));
@@ -200,13 +250,13 @@ export function createPanel(runner) {
       list.append(row);
     }
     retryBtn.hidden = !res.failed.length;
-    updateExportBtn();
+    refreshFormats();
   }
   selAll.addEventListener('change', () => {
     if (!state.scan) return;
     state.selected = selAll.checked ? new Set(state.scan.items.map((i) => i.uuid)) : new Set();
     for (const r of itemEls.values()) r.cb.checked = selAll.checked;
-    updateExportBtn();
+    refreshFormats();
   });
 
   function describeScan(res, fromCache) {
@@ -216,6 +266,24 @@ export function createPanel(runner) {
     if (res.failed.length) lines.push(res.failed.length + ' class scan' + (res.failed.length > 1 ? 's' : '') + ' failed (' + errMsg(res.failed[0].error) + ')');
     if (!res.confirmed && res.classes.length) lines.push('Could not confirm the class list belongs to this unit - press the rescan button if it looks wrong');
     return { text: lines.join('\n'), level: res.failed.length || !res.confirmed ? 'warn' : '' };
+  }
+
+  // ── File types ──
+  const typeName = (format) => (format && format !== 'unknown' && format !== 'other' ? format.toUpperCase() : '');
+  async function checkTypes(res, ctrl, done) {
+    for (const it of res.items) if (it.format) setItem(it.uuid, '', typeName(it.format));
+    if (res.items.every((i) => i.format)) return setStatus(done.text, done.level);
+    state.probing = true;
+    setStatus('Checking file types…');
+    updateExportBtn();
+    await probeItems(res.items, {
+      signal: ctrl.signal,
+      onItem: (it) => { if (state.scan === res) { setItem(it.uuid, '', typeName(it.format)); refreshFormats(); } },
+    }).catch(() => {});
+    if (ctrl.signal.aborted) return;
+    state.probing = false;
+    setStatus(done.text, done.level);
+    refreshFormats();
   }
 
   // ── Scan ──
@@ -228,6 +296,7 @@ export function createPanel(runner) {
     if (state.scanCtrl) state.scanCtrl.abort();
     const ctrl = new AbortController();
     state.scanCtrl = ctrl;
+    state.probing = false;
     const unit = activeUnit(document) || { id: null, name: 'Unit' };
     const types = RESOURCE_TYPES.map((t) => t.id).filter((id) => state.types.has(id));
     title.textContent = unit.name;
@@ -243,8 +312,7 @@ export function createPanel(runner) {
         state.scan = res;
         showNames(res, unit);
         renderList(res);
-        const d = describeScan(res, true);
-        setStatus(d.text, d.level);
+        await checkTypes(res, ctrl, describeScan(res, true));
         return;
       }
       list.textContent = '';
@@ -264,8 +332,7 @@ export function createPanel(runner) {
       state.scan = res;
       showNames(res, unit);
       renderList(res);
-      const d = describeScan(res, false);
-      setStatus(d.text, d.level);
+      await checkTypes(res, ctrl, describeScan(res, false));
     } catch (e) {
       if (e && e.name === 'AbortError') return;
       setProgress(null);
@@ -279,14 +346,14 @@ export function createPanel(runner) {
   // ── Export ──
   async function runExport(toFolio) {
     if (state.job || !state.scan) return;
-    const items = state.scan.items.filter((i) => state.selected.has(i.uuid));
-    const outputs = toFolio ? ['folio'] : [...state.outputs];
-    if (!items.length || !outputs.length) return;
+    const items = selectedItems();
+    const sets = toFolio ? null : chosenSets();
+    if (!items.length || (sets && !sets.length)) return;
     const ctrl = new AbortController();
     state.job = { ctrl };
     cancelBtn.hidden = false;
     summary.hidden = true;
-    updateExportBtn();
+    refreshFormats();
     for (const it of items) setItem(it.uuid, '', 'queued');
     const base = nameInput.value.trim() || outputBase(state.scan.courseName, state.scan.unit && state.scan.unit.name);
     setProgress(1);
@@ -296,7 +363,8 @@ export function createPanel(runner) {
         courseName: state.scan.courseName,
         unitName: state.scan.unit ? state.scan.unit.name : '',
         items,
-        outputs,
+        outputs: toFolio ? ['folio'] : [],
+        sets,
         flags: flagList(),
         openFolio: toFolio,
         signal: ctrl.signal,
@@ -323,7 +391,7 @@ export function createPanel(runner) {
       // Always reset (B05) and allow running again (B06).
       state.job = null;
       cancelBtn.hidden = true;
-      updateExportBtn();
+      refreshFormats();
       if (state.pendingRescan) { state.pendingRescan = false; rescan(false); }
     }
   }
@@ -363,7 +431,7 @@ export function createPanel(runner) {
     }
   }
   launcher.addEventListener('click', () => setOpen(true));
-  updateExportBtn();
+  refreshFormats();
 
   // The launcher only exists on course pages.
   function setOnCourse(on) {

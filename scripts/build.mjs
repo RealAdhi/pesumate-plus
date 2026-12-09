@@ -5,6 +5,7 @@ import { rmSync, mkdirSync, cpSync, readFileSync, writeFileSync, readdirSync, st
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
+import { pptxPatches } from './pptx-patches.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const src = join(root, 'src');
@@ -35,10 +36,12 @@ export const entries = [
   { in: 'content/main.js', out: 'content.js', format: 'iife' },
   { in: 'background/sw.js', out: 'sw.js', format: 'esm' },
   { in: 'offscreen/offscreen.js', out: 'offscreen.js', format: 'esm' },
+  // Loaded by the offscreen document for the first PowerPoint file only.
+  { in: 'offscreen/slides.js', out: 'slides.js', format: 'esm', plugins: [pptxPatches], external: ['pdfjs-dist'] },
 ];
 
 for (const e of entries) {
-  await build({ ...common, entryPoints: [join(src, e.in)], outfile: join(dist, e.out), format: e.format });
+  await build({ ...common, entryPoints: [join(src, e.in)], outfile: join(dist, e.out), format: e.format, plugins: e.plugins, external: e.external });
 }
 
 for (const f of ['manifest.json', 'rules.json', 'popup.html', 'popup.js', 'offscreen/offscreen.html']) {

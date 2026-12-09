@@ -194,15 +194,16 @@ export function rewriteContent(bytes, spaces = {}) {
 }
 
 // ── Pictures ──
-const lut = new Map();
+// One entry per 5-bit-per-channel colour, filled as colours turn up: r | g<<8 | b<<16.
+const lut = new Int32Array(32768).fill(-1);
 function darkByte(r, g, b) {
   const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
-  let v = lut.get(key);
-  if (!v) {
+  let v = lut[key];
+  if (v < 0) {
     // Bucket ends map exactly to 0 and 255, so white paper stays clean.
     const level = (x) => (x >> 3) / 31;
-    v = darkColour(level(r), level(g), level(b)).map((c) => Math.round(c * 255));
-    lut.set(key, v);
+    const c = darkColour(level(r), level(g), level(b)).map((n) => Math.round(n * 255));
+    v = lut[key] = c[0] | (c[1] << 8) | (c[2] << 16);
   }
   return v;
 }

@@ -46,7 +46,7 @@ unzip it and load that folder the same way.
 | | |
 |---|---|
 | **1. Open a course** | on PESU Academy, pick a unit and press the **PESUmate** button, bottom right |
-| **2. Pick your slides** | everything is ticked; untick what you do not want |
+| **2. Pick your files** | Slides, Notes or both; everything is ticked, untick what you do not want |
 | **3a. Export** | files land in `Downloads/PESUmate/<course - unit>/` |
 | **3b. or Open in Folio** | the unit opens in a study reader, one deck per file, ready to annotate |
 
@@ -81,20 +81,28 @@ saved instead and you press **Import backup** in Folio. Same for the Folio deskt
 
 ## What you can export
 
-| | |
+Slides and Notes each get their own row of formats, so there is never a question which is which.
+When you pick both, they are saved as separate files.
+
+| Slides | |
 |---|---|
 | **Merged PDF** | one file with contents page and bookmarks |
-| **ZIP** | every file, one folder per class |
+| **Merged PPTX** | the original PowerPoint files joined into one, in order (when all are PowerPoint) |
+| **ZIP** | one folder per class, PowerPoint slides as PDF or as the original files |
 | **Folio** | a `.folio` study bundle |
-| **Markdown, text, DOCX** | structured text for notes apps and LLMs |
+| **Markdown, text, DOCX** | only when no PowerPoint file is selected |
 
-Most PESU slides are already PDFs and come through exactly as designed. Real PowerPoint and Word
-files (often notes and question banks) become simplified pages in the PDF and in Folio: text, tables
-and pictures, with equations written on one line such as `x_i^2`. The originals are in the ZIP. A
-file attached twice appears once in the PDF and in Folio.
+| Notes | |
+|---|---|
+| **Merged PDF, DOCX, Markdown** | greyed out where the files are PowerPoint |
 
-A unit of 12 slide files takes about 15 seconds in dark mode. Dark mode applies to PDF output.
+PDFs come through exactly as they are. PowerPoint slides are drawn in your browser, one picture per
+slide, so graphs, tables and equations look like the slide. Text in those pages cannot be selected.
+Old `.ppt` files cannot be converted; they are in the ZIP as they are. A file attached twice appears
+once in the merged files.
 
+PowerPoint takes about 0.2 seconds a slide. Dark mode applies to PDF output; Folio always gets the
+plain slides.
 ## Private by design
 
 Everything runs in your browser. No accounts, no analytics, no servers.
