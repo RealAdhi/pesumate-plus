@@ -1,7 +1,7 @@
 // Output choices shown in the panel (kept separate so the content script stays small).
 export const OUTPUTS = [
   { id: 'pdf', label: 'Merged PDF', default: true, hint: 'One PDF with contents page and bookmarks; PPTX/DOCX as simplified pages' },
-  { id: 'zip', label: 'ZIP of files', default: true, hint: 'Every file, in class folders' },
+  { id: 'zip', label: 'ZIP of files', default: false, hint: 'Every file, in class folders' },
   { id: 'folio', label: 'Folio (.folio)', default: false, hint: 'Study bundle for the Folio reader, on desktop or web' },
   { id: 'md', label: 'Markdown', default: false, hint: 'Structured text for notes apps and LLMs' },
   { id: 'txt', label: 'Text', default: false },

@@ -123,41 +123,42 @@ export async function runExport(job, io) {
   const status = new Map();
 
   // Dark copies of PDFs. A file that cannot be rewritten (encrypted, damaged) stays as it was.
-  const toDark = async (bytes) => {
+  const toDark = async (bytes, only) => {
     try {
-      return await darkenPdf(bytes, { codec: io.imageCodec, signal });
+      return await darkenPdf(bytes, { codec: io.imageCodec, signal, only });
     } catch (e) {
       check();
       return null;
     }
   };
+  // Each source PDF is converted once and shared by the merged PDF and the ZIP.
+  if (dark && (outputs.has('pdf') || outputs.has('zip'))) {
+    const pdfs = files.filter((f) => f.type.kind === 'pdf' && !f.encrypted);
+    for (let i = 0; i < pdfs.length; i++) {
+      check();
+      io.onProgress(80 + (i / pdfs.length) * 8, 'Dark mode ' + (i + 1) + '/' + pdfs.length);
+      pdfs[i].darkBytes = await toDark(pdfs[i].bytes);
+    }
+  }
 
   // 3. Outputs.
   if (outputs.has('pdf')) {
-    io.onProgress(82, 'Building merged PDF…');
+    io.onProgress(89, 'Building merged PDF…');
     const pdf = await buildMergedPdf(exp, { notes: flags.has('notes'), convert: true, toPng: io.toPng });
     for (const r of pdf.results) status.set(r.file.uuid, r);
     if (pdf.bytes) {
-      let bytes = pdf.bytes;
-      if (dark) {
-        io.onProgress(85, 'Turning slides dark…');
-        bytes = (await toDark(bytes)) || bytes;
-      }
+      // Only the pages we drew ourselves (contents, simplified pages) are still light.
+      const bytes = (dark && pdf.light.length && (await toDark(pdf.bytes, new Set(pdf.light)))) || pdf.bytes;
       await save(bytes, base + (dark ? ' - Merged (dark).pdf' : ' - Merged.pdf'), 'application/pdf');
     }
   }
   check();
   if (outputs.has('zip')) {
-    io.onProgress(88, 'Building ZIP…');
+    io.onProgress(91, 'Building ZIP…');
     const index = [exp.title, exp.subtitle, ''];
     for (const g of groups) for (const f of g.files) index.push(f.zipPath + '  [' + kindLabel(f.type) + ', ' + formatSize(f.size) + ']' + (f.note ? '  - ' + f.note : ''));
     for (const p of problems) index.push('MISSING: ' + p.item.className + ' / ' + p.item.title + '  - ' + p.reason);
-    const entries = [];
-    for (const f of files) {
-      check();
-      const bytes = dark && f.type.kind === 'pdf' && !f.encrypted ? await toDark(f.bytes) : null;
-      entries.push({ path: f.zipPath, bytes: bytes || f.bytes });
-    }
+    const entries = files.map((f) => ({ path: f.zipPath, bytes: f.darkBytes || f.bytes }));
     entries.push({ path: 'INDEX.txt', bytes: enc.encode(index.join('\r\n') + '\r\n') });
     await save(buildZip(entries), base + ' - Files.zip', 'application/zip');
   }

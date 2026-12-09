@@ -97,14 +97,28 @@ async function save(ctx, bytes, name, mime, folder) {
   }
 }
 
-// ── Image conversion for formats pdf-lib/Word cannot embed ──
+// ── Pictures ──
+// Encode with toDataURL: in a hidden document convertToBlob waits for idle time,
+// about a second per picture.
+function encodeCanvas(canvas, mime, quality) {
+  return b64ToBytes(canvas.toDataURL(mime, quality).split(',')[1]);
+}
+
+function newCanvas(width, height) {
+  const c = document.createElement('canvas');
+  c.width = width;
+  c.height = height;
+  return c;
+}
+
+// For formats pdf-lib/Word cannot embed.
 async function toPng(bytes, mime) {
   const bmp = await createImageBitmap(new Blob([bytes], { type: mime || 'application/octet-stream' }));
   const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-  const c = new OffscreenCanvas(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)));
+  const c = newCanvas(Math.max(1, Math.round(bmp.width * s)), Math.max(1, Math.round(bmp.height * s)));
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
   bmp.close();
-  return new Uint8Array(await (await c.convertToBlob({ type: 'image/png' })).arrayBuffer());
+  return encodeCanvas(c, 'image/png');
 }
 
 let pdfjsPromise = null;
@@ -123,16 +137,16 @@ function loadPdfjs() {
 const imageCodec = {
   async decodeJpeg(bytes) {
     const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' });
-    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const c = newCanvas(bmp.width, bmp.height);
     const g = c.getContext('2d', { willReadFrequently: true });
     g.drawImage(bmp, 0, 0);
     bmp.close();
     return g.getImageData(0, 0, c.width, c.height);
   },
   async encodeJpeg({ data, width, height }) {
-    const c = new OffscreenCanvas(width, height);
+    const c = newCanvas(width, height);
     c.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
-    return new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer());
+    return encodeCanvas(c, 'image/jpeg', 0.9);
   },
 };
 

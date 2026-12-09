@@ -461,7 +461,7 @@ function pageContent(ctx, page) {
  * PDF bytes -> the same PDF in dark mode. codec (optional) decodes and encodes
  * JPEGs: {decodeJpeg(bytes) -> {data,width,height}, encodeJpeg(image) -> bytes}.
  */
-export async function darkenPdf(bytes, { codec = null, signal = null, onPage = null } = {}) {
+export async function darkenPdf(bytes, { codec = null, signal = null, only = null } = {}) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
   const ctx = doc.context;
   const state = { codec, done: new Set() };
@@ -469,6 +469,7 @@ export async function darkenPdf(bytes, { codec = null, signal = null, onPage = n
   const ink = darkColour(0, 0, 0).map(num).join(' ');
   const paper = darkColour(1, 1, 1).map(num).join(' ');
   for (let i = 0; i < pages.length; i++) {
+    if (only && !only.has(i)) continue;
     if (signal && signal.aborted) throw Object.assign(new Error('Cancelled'), { name: 'AbortError' });
     const page = pages[i];
     const resources = page.node.Resources();
@@ -481,7 +482,6 @@ export async function darkenPdf(bytes, { codec = null, signal = null, onPage = n
     all.set(body, head.length);
     page.node.set(N('Contents'), ctx.register(ctx.flateStream(all)));
     await walkResources(ctx, resources, state);
-    if (onPage && i % 25 === 0) onPage(i + 1, pages.length);
   }
   return doc.save();
 }
