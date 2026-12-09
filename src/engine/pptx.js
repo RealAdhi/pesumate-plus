@@ -3,6 +3,7 @@
 // left-to-right) so the result reads well for people and LLMs.
 import { unzipSync } from 'fflate';
 import { parseXml, kid, kids, find, first, textOf, readRels } from './xml.js';
+import { mathText } from './omml.js';
 
 const dec = new TextDecoder();
 const decode = (u8) => dec.decode(u8);
@@ -18,10 +19,15 @@ export function unzipOffice(bytes) {
 
 function paraText(p) {
   let s = '';
-  for (const c of p.children) {
-    if (c.name === 'a:r' || c.name === 'a:fld') s += textOf(kid(c, 'a:t'));
-    else if (c.name === 'a:br') s += '\n';
-  }
+  const walk = (el) => {
+    for (const c of el.children) {
+      if (c.name === 'a:r' || c.name === 'a:fld') s += textOf(kid(c, 'a:t'));
+      else if (c.name === 'a:br') s += '\n';
+      else if (c.name === 'm:oMath') s += ' ' + mathText(c).trim() + ' ';
+      else if (['mc:AlternateContent', 'mc:Choice', 'a14:m', 'm:oMathPara'].includes(c.name)) walk(c);
+    }
+  };
+  walk(p);
   return s.replace(/[ \t ]+/g, ' ').trim();
 }
 

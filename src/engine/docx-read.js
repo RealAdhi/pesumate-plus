@@ -1,20 +1,25 @@
 // DOCX -> structured model (headings, list levels, tables, images).
 import { parseXml, kid, kids, find, first, textOf, readRels } from './xml.js';
 import { unzipOffice, IMAGE_MIME } from './pptx.js';
+import { mathText } from './omml.js';
 
 const dec = new TextDecoder();
 const decode = (u8) => dec.decode(u8);
 
+// Text and equations of a paragraph, in document order.
 function runText(p) {
   let s = '';
-  for (const r of find(p, 'w:r')) {
-    for (const c of r.children) {
+  const walk = (el) => {
+    for (const c of el.children) {
       if (c.name === 'w:t') s += textOf(c);
       else if (c.name === 'w:tab') s += '\t';
       else if (c.name === 'w:br' || c.name === 'w:cr') s += '\n';
+      else if (c.name === 'm:oMath') s += ' ' + mathText(c).trim() + ' ';
+      else if (!['w:pPr', 'w:rPr', 'w:del', 'w:instrText', 'mc:Fallback'].includes(c.name)) walk(c);
     }
-  }
-  return s.replace(/[  ]+/g, ' ').trim();
+  };
+  walk(p);
+  return s.replace(/[ \u00a0]+/g, ' ').trim();
 }
 
 function headingLevel(styleId, styles) {

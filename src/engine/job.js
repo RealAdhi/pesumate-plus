@@ -100,9 +100,19 @@ export async function runExport(job, io) {
     io.onItem(f.uuid, 'busy', summarizeModel(f));
   }
 
+  // The same file is often attached twice (question bank and Q&A): the ZIP keeps
+  // both, everything else includes it once.
+  const firstOf = new Map();
+  for (const f of files) {
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', f.bytes)), (b) => b.toString(16)).join('.');
+    if (firstOf.has(hash)) f.copyOf = firstOf.get(hash);
+    else firstOf.set(hash, f);
+  }
+
   // Export model grouped by class (page order kept).
   const groups = [];
   for (const f of files) {
+    if (f.copyOf) continue;
     let g = groups.find((x) => x.index === f.classIndex);
     if (!g) groups.push((g = { index: f.classIndex, name: f.className || 'Class ' + (f.classIndex + 1), files: [] }));
     g.files.push(f);
@@ -156,7 +166,7 @@ export async function runExport(job, io) {
   if (outputs.has('zip')) {
     io.onProgress(91, 'Building ZIP…');
     const index = [exp.title, exp.subtitle, ''];
-    for (const g of groups) for (const f of g.files) index.push(f.zipPath + '  [' + kindLabel(f.type) + ', ' + formatSize(f.size) + ']' + (f.note ? '  - ' + f.note : ''));
+    for (const f of files) index.push(f.zipPath + '  [' + kindLabel(f.type) + ', ' + formatSize(f.size) + ']' + (f.note ? '  - ' + f.note : ''));
     for (const p of problems) index.push('MISSING: ' + p.item.className + ' / ' + p.item.title + '  - ' + p.reason);
     const entries = files.map((f) => ({ path: f.zipPath, bytes: f.darkBytes || f.bytes }));
     entries.push({ path: 'INDEX.txt', bytes: enc.encode(index.join('\r\n') + '\r\n') });
@@ -210,6 +220,10 @@ export async function runExport(job, io) {
 
   // Final per-file state.
   for (const f of files) {
+    if (f.copyOf) {
+      io.onItem(f.uuid, 'ok', 'duplicate, included once');
+      continue;
+    }
     const r = status.get(f.uuid);
     let text = summarizeModel(f);
     let cls = 'ok';
