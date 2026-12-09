@@ -3,6 +3,9 @@
 ## 2.1.1
 - Dark mode is many times faster: pictures encode instantly and each slide is converted once
 - Only the merged PDF is ticked by default
+- Equations in Word and PowerPoint files are kept (they were silently dropped)
+- A file attached twice appears once in the merged PDF and in Folio
+- Re-exporting converted files keeps Folio notes
 
 ## 2.1.0
 - Dark slides, on by default: PDFs are rewritten in dark mode, photos untouched

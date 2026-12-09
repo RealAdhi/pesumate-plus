@@ -19,6 +19,10 @@ const TRANSLIT = {
   '∧': ' AND ', '∨': ' OR ', '¬': 'NOT ', '−': '-', '′': "'", '″': '"', '…': '...',
   '▪': '•', '●': '•', '○': 'o', '◦': 'o', '■': '•', '□': '-', '➢': '>', '►': '>', '‣': '>', '✓': 'v', '✔': 'v', '✗': 'x', '✘': 'x',
   '': '•', '': '•', '': '•', '': '>', '': 'v', ' ': ' ', '\t': '    ',
+  '\u200b': '', '\u200c': '', '\u200d': '', '\u2060': '', '\ufeff': '', '\u27f9': '=>', '\u27f8': '<=', '\u27fa': '<=>', '\u27f6': '->', '\u27f5': '<-',
+  '∂': 'd', '∇': 'grad ', '∝': ' ~ ', '∼': '~', '≪': '<<', '≫': '>>', '‖': '||', '∥': '||', '⟨': '<', '⟩': '>',
+  '∗': '*', '⋅': '·', '∙': '·', '∘': 'o', '⊤': 'T', 'η': 'eta', 'ξ': 'xi', 'ρ': 'rho', 'κ': 'kappa', 'ν': 'nu', 'ζ': 'zeta', 'χ': 'chi', 'ψ': 'psi',
+  'ϵ': 'epsilon', 'ϕ': 'phi', 'Φ': 'Phi', 'Γ': 'Gamma', 'Λ': 'Lambda', 'Θ': 'Theta',
   'α': 'alpha', 'β': 'beta', 'γ': 'gamma', 'δ': 'delta', 'ε': 'epsilon', 'θ': 'theta', 'λ': 'lambda', 'μ': 'mu',
   'π': 'pi', 'σ': 'sigma', 'τ': 'tau', 'φ': 'phi', 'ω': 'omega', 'Δ': 'Delta', 'Σ': 'Sigma', 'Ω': 'Omega', 'Π': 'Pi',
 };
@@ -32,7 +36,9 @@ export function makeSanitizer(font) {
       if (ok.has(cp)) { out += ch; continue; }
       if (TRANSLIT[ch] !== undefined) { out += TRANSLIT[ch]; continue; }
       const base = ch.normalize('NFKD').replace(/[̀-ͯ]/g, '');
-      if (base && [...base].every((c) => ok.has(c.codePointAt(0)))) { out += base; continue; }
+      // Maths letters (italic theta and friends) normalise to ones we can spell out.
+      const parts = [...base].map((c) => (ok.has(c.codePointAt(0)) ? c : TRANSLIT[c]));
+      if (base && parts.every((c) => c !== undefined)) { out += parts.join(''); continue; }
       if (cp === 10) { out += '\n'; continue; }
       if (cp < 32) continue;
       out += '?';
@@ -314,6 +320,9 @@ async function newDocument(title) {
 /** One non-PDF file as its own PDF (for readers that only take PDF). Null if it cannot be drawn. */
 export async function buildDeckPdf(f, opts = {}) {
   const { doc, fonts, clean } = await newDocument(f.title);
+  // Same input, same bytes: Folio files notes under the PDF's hash.
+  doc.setCreationDate(new Date(0));
+  doc.setModificationDate(new Date(0));
   const imgCache = new Map();
   if (f.model && f.model.units.length) await renderModel(doc, fonts, clean, f, opts, imgCache);
   else if (f.type.kind === 'image') await imagePage(doc, fonts, clean, f, imgCache, opts.toPng);
