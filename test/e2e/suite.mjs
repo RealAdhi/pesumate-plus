@@ -66,7 +66,7 @@ export default async function suite({ page, srv, sw, consoleErrors }) {
     const titles = await $(page, '.item .t').allInnerTexts();
     assert.deepEqual(titles.slice(0, 3), ['Scheduling slides', 'Assignment 1', 'Memory management deck']);
     assert.equal(await $(page, 'input[aria-label="Output name"]').inputValue(), BASE);
-    assert.equal(await $(page, '.foot > fieldset').locator('input').count(), 7, '5 outputs + 2 options');
+    assert.equal(await $(page, '.foot > fieldset').locator('input').count(), 8, '6 outputs + 2 options');
     const scans = srv.log.filter((l) => l.path === '/Academy/s/studentProfilePESUAdmin');
     assert.equal(scans.length, 3);
     assert.ok(scans.every((l) => l.csrf === 'fixture-csrf-token' && l.hasSession));
@@ -75,7 +75,7 @@ export default async function suite({ page, srv, sw, consoleErrors }) {
 
   let outs = null;
   await step('export all formats: PDF, ZIP, MD, TXT, DOCX via chrome.downloads', async () => {
-    for (const l of ['Merged PDF', 'ZIP of originals', 'Markdown', 'Text', 'Word (DOCX)']) await check(page, l, true);
+    for (const l of ['Merged PDF', 'ZIP of files', 'Markdown', 'Text', 'Word (DOCX)']) await check(page, l, true);
     if (shots) await page.screenshot({ path: join(shots, 'p1-panel.png') });
     const t0 = Date.now();
     await $(page, '.primary').click();
@@ -85,7 +85,7 @@ export default async function suite({ page, srv, sw, consoleErrors }) {
     const names = outs.map((d) => d.requested).sort();
     assert.deepEqual(names, [
       `PESUmate/${BASE}/${BASE} - Files.zip`,
-      `PESUmate/${BASE}/${BASE} - Merged.pdf`,
+      `PESUmate/${BASE}/${BASE} - Merged (dark).pdf`,
       `PESUmate/${BASE}/${BASE}.docx`,
       `PESUmate/${BASE}/${BASE}.md`,
       `PESUmate/${BASE}/${BASE}.txt`,
@@ -180,7 +180,7 @@ out.save(sys.argv[2])`, f, join(shots, 'p1-merged-pdf.png')]);
 
   await step('fallback: site refuses extension requests -> page relay', async () => {
     srv.options.rejectExtension = true;
-    for (const l of ['ZIP of originals', 'Markdown', 'Text', 'Word (DOCX)']) await check(page, l, false);
+    for (const l of ['ZIP of files', 'Markdown', 'Text', 'Word (DOCX)']) await check(page, l, false);
     await $(page, '.primary').click();
     await waitStatus(page, /^Done/, 60000);
     const [d] = await takeDownloads(sw, 1);

@@ -8,7 +8,9 @@ import { describeFile } from './files.js';
 import { parsePptx } from './pptx.js';
 import { parseDocx } from './docx-read.js';
 import { extractPdf } from './pdftext.js';
-import { buildMergedPdf } from './pdfbuild.js';
+import { buildMergedPdf, buildDeckPdf } from './pdfbuild.js';
+import { darkenPdf } from './darkpdf.js';
+import { buildFolio } from './folio.js';
 import { buildZip } from './zip.js';
 import { renderMarkdown, renderText, kindLabel } from './render-text.js';
 import { buildDocx } from './docx-write.js';
@@ -38,6 +40,8 @@ export async function runExport(job, io) {
   const items = job.items;
   const used = new Map();
   const needText = outputs.has('md') || outputs.has('txt') || outputs.has('docx');
+  const needPages = outputs.has('pdf') || outputs.has('folio');
+  const dark = flags.has('dark');
   let done = 0;
   const check = () => { if (signal && signal.aborted) throw new PmError('cancelled', 'Cancelled'); };
 
@@ -73,8 +77,8 @@ export async function runExport(job, io) {
     const f = files[i];
     io.onProgress(65 + (i / files.length) * 15, 'Reading ' + f.fileName);
     try {
-      if (f.type.kind === 'pptx' && (needText || outputs.has('pdf'))) f.model = parsePptx(f.bytes);
-      else if (f.type.kind === 'docx' && (needText || outputs.has('pdf'))) f.model = parseDocx(f.bytes);
+      if (f.type.kind === 'pptx' && (needText || needPages)) f.model = parsePptx(f.bytes);
+      else if (f.type.kind === 'docx' && (needText || needPages)) f.model = parseDocx(f.bytes);
       else if (f.type.kind === 'pdf' && (needText || (f.encrypted && outputs.has('pdf')))) {
         if (!pdfjs) pdfjs = await io.loadPdfjs();
         f.model = await extractPdf(f.bytes, pdfjs);
@@ -118,12 +122,29 @@ export async function runExport(job, io) {
   };
   const status = new Map();
 
+  // Dark copies of PDFs. A file that cannot be rewritten (encrypted, damaged) stays as it was.
+  const toDark = async (bytes) => {
+    try {
+      return await darkenPdf(bytes, { codec: io.imageCodec, signal });
+    } catch (e) {
+      check();
+      return null;
+    }
+  };
+
   // 3. Outputs.
   if (outputs.has('pdf')) {
     io.onProgress(82, 'Building merged PDF…');
     const pdf = await buildMergedPdf(exp, { notes: flags.has('notes'), convert: true, toPng: io.toPng });
     for (const r of pdf.results) status.set(r.file.uuid, r);
-    if (pdf.bytes) await save(pdf.bytes, base + ' - Merged.pdf', 'application/pdf');
+    if (pdf.bytes) {
+      let bytes = pdf.bytes;
+      if (dark) {
+        io.onProgress(85, 'Turning slides dark…');
+        bytes = (await toDark(bytes)) || bytes;
+      }
+      await save(bytes, base + (dark ? ' - Merged (dark).pdf' : ' - Merged.pdf'), 'application/pdf');
+    }
   }
   check();
   if (outputs.has('zip')) {
@@ -131,9 +152,32 @@ export async function runExport(job, io) {
     const index = [exp.title, exp.subtitle, ''];
     for (const g of groups) for (const f of g.files) index.push(f.zipPath + '  [' + kindLabel(f.type) + ', ' + formatSize(f.size) + ']' + (f.note ? '  - ' + f.note : ''));
     for (const p of problems) index.push('MISSING: ' + p.item.className + ' / ' + p.item.title + '  - ' + p.reason);
-    const entries = files.map((f) => ({ path: f.zipPath, bytes: f.bytes }));
+    const entries = [];
+    for (const f of files) {
+      check();
+      const bytes = dark && f.type.kind === 'pdf' && !f.encrypted ? await toDark(f.bytes) : null;
+      entries.push({ path: f.zipPath, bytes: bytes || f.bytes });
+    }
     entries.push({ path: 'INDEX.txt', bytes: enc.encode(index.join('\r\n') + '\r\n') });
     await save(buildZip(entries), base + ' - Files.zip', 'application/zip');
+  }
+  check();
+  let folio = null;
+  if (outputs.has('folio')) {
+    io.onProgress(90, 'Packing for Folio…');
+    // Original (light) pages: Folio has its own dark mode, which would flip dark ones back.
+    const decks = [];
+    for (const g of groups) for (const f of g.files) {
+      check();
+      const bytes = f.type.kind === 'pdf' ? f.bytes : await buildDeckPdf(f, { notes: flags.has('notes'), toPng: io.toPng });
+      if (bytes) decks.push({ name: pad2(g.index + 1) + ' - ' + f.fileName.replace(/\.[^.]+$/, ''), bytes });
+      else problems.push({ item: f, reason: 'Folio reads PDF only and this file could not be converted.' });
+    }
+    folio = await buildFolio(job.base, decks);
+    if (job.openFolio && io.handoff) {
+      check();
+      await io.handoff(folio.bytes, base + '.folio');
+    } else await save(folio.bytes, base + '.folio', 'application/octet-stream');
   }
   check();
   if (outputs.has('md')) {
@@ -179,5 +223,11 @@ export async function runExport(job, io) {
     io.onItem(f.uuid, cls, text);
   }
   io.onProgress(100, 'Saved');
-  return { saved, problems: problems.map((p) => ({ title: p.item.title, reason: p.reason })) };
+  // One entry per file, even if two outputs both had to skip it.
+  const unique = new Map();
+  for (const p of problems) {
+    const seen = unique.get(p.item.uuid);
+    unique.set(p.item.uuid, seen ? { item: p.item, reason: seen.reason + ' ' + p.reason } : p);
+  }
+  return { saved, opened: !!(job.openFolio && folio), problems: [...unique.values()].map((p) => ({ title: p.item.title, reason: p.reason })) };
 }

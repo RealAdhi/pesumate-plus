@@ -6,41 +6,104 @@
 </p>
 
 <p align="center">
-  Export a whole <a href="https://www.pesuacademy.com/Academy/">PESU Academy</a> course unit in one go.<br>
+  Take a whole <a href="https://www.pesuacademy.com/Academy/">PESU Academy</a> course unit in one go,<br>
+  in dark mode, as files or straight into a study reader.<br>
   Unofficial, not affiliated with PES University.
 </p>
+
+## Install
+
+**Windows** (PowerShell)
+
+```powershell
+irm https://raw.githubusercontent.com/RealAdhi/pesumate-plus/main/scripts/install.ps1 | iex
+```
+
+**macOS**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/RealAdhi/pesumate-plus/main/scripts/install.sh | bash
+```
+
+**Linux**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/RealAdhi/pesumate-plus/main/scripts/install.sh | bash
+```
+
+Then, once: open `chrome://extensions`, switch on **Developer mode**, press **Load unpacked** and
+paste the folder path the command copied. Chrome does not let any script do this step for you.
+
+No terminal? Download
+[pesumate-plus.zip](https://github.com/RealAdhi/pesumate-plus/releases/latest/download/pesumate-plus.zip),
+unzip it and load that folder the same way. To update, run the command again and press the reload
+arrow on the extension's card.
+
+## How you use it
+
+| | |
+|---|---|
+| **1. Open a course** | on PESU Academy, pick a unit and press the **PESUmate** button, bottom right |
+| **2. Pick your slides** | everything is ticked; untick what you do not want |
+| **3a. Export** | files land in `Downloads/PESUmate/<course - unit>/` |
+| **3b. or Open in Folio** | the unit opens in a study reader, one deck per file, ready to annotate |
 
 <p align="center">
   <img src="docs/assets/panel.png" alt="The PESUmate+ panel in light and dark themes" width="760">
 </p>
 
-## What you get
+## Dark slides
+
+On by default. PDFs are rewritten in dark mode: your slides' own colours are changed, so text stays
+sharp and selectable, and photos are left alone. It is not a screen filter, so it stays dark in any
+PDF viewer. Switch it off to keep the originals.
+
+<p align="center">
+  <img src="docs/assets/dark-slides.png" alt="The same slide before and after" width="880">
+</p>
+
+## Open in Folio
+
+[Folio](https://github.com/youngcaptainkeos/folio) is a study reader for slides, made by
+Shashank Keshava Murthy: bookmarks, notes, ink and reading progress across a whole unit.
+
+**Open in Folio** sends your selection to [Folio Web](https://youngcaptainkeos.github.io/Folio/) in a
+new tab. It is imported inside your browser; nothing is uploaded. Exporting the same unit again
+keeps your notes. For the Folio desktop app, tick **Folio (.folio)** and use **Import backup**.
+
+<p align="center">
+  <img src="docs/assets/folio.png" alt="A unit opened in Folio" width="880">
+</p>
+
+## What you can export
 
 | | |
 |---|---|
-| **Merged PDF** | contents page and bookmarks; PowerPoint and Word become simplified pages |
-| **ZIP** | original files, one folder per class |
+| **Merged PDF** | one file with contents page and bookmarks |
+| **ZIP** | every file, one folder per class |
+| **Folio** | a `.folio` study bundle |
 | **Markdown, text, DOCX** | structured text for notes apps and LLMs |
 
-Pick files, pick formats, press Export. Light and dark themes.
+PowerPoint and Word files become simplified pages in the PDF and in Folio; the originals are in the
+ZIP. Dark mode applies to PDF output.
 
-## Install
+## Private by design
+
+Everything runs in your browser. No accounts, no analytics, no servers.
+
+## Build it yourself
 
 ```sh
 npm ci
 npm run build
+npm test
 ```
 
-Then open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose
-`dist/`. Open a course and press the **PESUmate** button at the bottom right.
-
-## Private by design
-Everything runs in your browser and talks only to PESU Academy. No analytics, no servers.
-
-## More
-[How it works](docs/HOW-IT-WORKS.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](docs/CHANGELOG.md)
+Load `dist/` unpacked. [How it works](docs/HOW-IT-WORKS.md) · [Roadmap](docs/ROADMAP.md) ·
+[Changelog](docs/CHANGELOG.md)
 
 ## Credit
+
 Made by [Adhithya](https://adhi.fyi). Built on [PESUmate](https://github.com/mohitpaddhariya/PESUmate)
 by **Mohit Paddhariya**, under the [MIT License](LICENSE).
 [Third-party notices](THIRD_PARTY_NOTICES.txt).

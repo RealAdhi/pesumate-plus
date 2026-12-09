@@ -302,18 +302,31 @@ function drawToc(doc, layout, title, subtitle, fonts, clean, offset) {
   return out;
 }
 
+async function newDocument(title) {
+  const doc = await PDFDocument.create();
+  doc.setTitle(title);
+  doc.setCreator('PESUmate+');
+  doc.setProducer('PESUmate+ (pdf-lib)');
+  const fonts = { reg: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
+  return { doc, fonts, clean: makeSanitizer(fonts.reg) };
+}
+
+/** One non-PDF file as its own PDF (for readers that only take PDF). Null if it cannot be drawn. */
+export async function buildDeckPdf(f, opts = {}) {
+  const { doc, fonts, clean } = await newDocument(f.title);
+  const imgCache = new Map();
+  if (f.model && f.model.units.length) await renderModel(doc, fonts, clean, f, opts, imgCache);
+  else if (f.type.kind === 'image') await imagePage(doc, fonts, clean, f, imgCache, opts.toPng);
+  return doc.getPageCount() ? doc.save() : null;
+}
+
 /**
  * exp: {title, subtitle, groups:[{index,name,files:[f]}]}; f: {title,fileName,type,bytes,encrypted,model,note}
  * opts: {notes, images, convert, toPng}
  * Returns {bytes, pages, results:[{file, status, reason, pages}]}
  */
 export async function buildMergedPdf(exp, opts = {}) {
-  const doc = await PDFDocument.create();
-  doc.setTitle(exp.title);
-  doc.setCreator('PESUmate+');
-  doc.setProducer('PESUmate+ (pdf-lib)');
-  const fonts = { reg: await doc.embedFont(StandardFonts.Helvetica), bold: await doc.embedFont(StandardFonts.HelveticaBold) };
-  const clean = makeSanitizer(fonts.reg);
+  const { doc, fonts, clean } = await newDocument(exp.title);
   const imgCache = new Map();
   const outline = [];
   const toc = [];

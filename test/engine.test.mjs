@@ -164,3 +164,14 @@ test('pipeline: cancel stops the job', async () => {
   setTimeout(() => ctrl.abort(), 20);
   await assert.rejects(runExport({ base: 'x', items: [{ uuid: 'a', title: 'a', classIndex: 0 }], outputs: ['pdf'] }, io), (e) => e.name === 'AbortError' || e.code === 'cancelled');
 });
+
+test('pipeline: Folio bundle holds every readable file as a deck; dark mode renames the merged PDF', async () => {
+  const { r, saved } = await exportUnit1(['folio', 'pdf'], ['notes', 'dark']);
+  assert.ok(saved['OS - Unit 1 - Merged (dark).pdf']);
+  const bytes = saved['OS - Unit 1.folio'];
+  const view = Buffer.from(bytes);
+  const manifest = JSON.parse(view.subarray(4, 4 + view.readUInt32BE(0)).toString('utf8'));
+  assert.ok(manifest.files.length >= 6, 'decks: ' + manifest.files.length);
+  assert.ok(r.problems.some((p) => /Folio reads PDF only/.test(p.reason)), 'legacy .ppt is reported');
+  for (const deck of Object.values(manifest.state.collections).filter((c) => c.deckTab)) assert.match(deck.title, /^\d\d - /);
+});

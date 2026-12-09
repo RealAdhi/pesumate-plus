@@ -2,6 +2,8 @@
 // the offscreen document that does the heavy work, plus chrome.downloads.
 // Every message carries tabId/frameId, so a restarted worker loses nothing.
 
+import { getHandoff, dropHandoff } from '../core/handoff.js';
+
 const OFFSCREEN = 'offscreen.html';
 const ORIGIN = 'https://www.pesuacademy.com';
 let creating = null;
@@ -20,6 +22,27 @@ async function ensureOffscreen() {
       .finally(() => { creating = null; });
   }
   await creating;
+}
+
+const FOLIO = 'https://youngcaptainkeos.github.io/Folio/';
+
+const toBase64 = (u8) => {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+
+// The Folio tab collects the parked bundle in 4 MB pieces.
+async function folioPiece(msg) {
+  if (msg.type === 'pm:folio-done') {
+    await dropHandoff(msg.id);
+    return { ok: true };
+  }
+  const hit = await getHandoff(msg.id);
+  if (!hit) return { ok: false, error: 'This hand-over has expired. Press "Open in Folio" again.' };
+  const end = Math.min(hit.blob.size, msg.offset + 4 * 1024 * 1024);
+  const data = toBase64(new Uint8Array(await hit.blob.slice(msg.offset, end).arrayBuffer()));
+  return { ok: true, name: hit.name, data, next: end, done: end >= hit.blob.size };
 }
 
 // Close the offscreen document (and free its memory) a while after the last job.
@@ -67,8 +90,20 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
 
+  // From the content script on the Folio page.
+  if (msg.type === 'pm:folio-piece' || msg.type === 'pm:folio-done') {
+    if (!sender.tab || !String(sender.url || '').startsWith(FOLIO)) return false;
+    folioPiece(msg).then(sendResponse, (e) => sendResponse({ ok: false, error: String(e && e.message) }));
+    return true;
+  }
+
   // From the offscreen document.
   if (msg.target !== 'sw') return false;
+  if (msg.type === 'open-folio') {
+    chrome.tabs.create({ url: FOLIO + '#pesumate=' + encodeURIComponent(msg.id) })
+      .then(() => sendResponse({ ok: true }), (e) => sendResponse({ ok: false, error: String(e && e.message) }));
+    return true;
+  }
   if (msg.type === 'event') {
     chrome.tabs.sendMessage(msg.tabId, { type: 'pm:event', jobId: msg.jobId, event: msg.event }, { frameId: msg.frameId }).catch(() => {});
     if (msg.event && (msg.event.type === 'done' || msg.event.type === 'error')) scheduleClose();

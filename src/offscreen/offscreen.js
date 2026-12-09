@@ -1,6 +1,8 @@
 // Offscreen document: runs export jobs (download, convert, build outputs) in
 // the extension's own origin, away from the PESU page. Talks to the service
 // worker only (which relays to the tab and owns chrome.downloads).
+import { darkenPdf } from '../engine/darkpdf.js';
+import { putHandoff } from '../core/handoff.js';
 import { runExport } from '../engine/job.js';
 import { describeFile } from '../engine/files.js';
 import { fetchWithRetry } from '../core/net.js';
@@ -117,6 +119,30 @@ function loadPdfjs() {
   return pdfjsPromise;
 }
 
+// JPEG pictures inside PDFs, for dark mode.
+const imageCodec = {
+  async decodeJpeg(bytes) {
+    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' });
+    const c = new OffscreenCanvas(bmp.width, bmp.height);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0);
+    bmp.close();
+    return g.getImageData(0, 0, c.width, c.height);
+  },
+  async encodeJpeg({ data, width, height }) {
+    const c = new OffscreenCanvas(width, height);
+    c.getContext('2d').putImageData(new ImageData(data, width, height), 0, 0);
+    return new Uint8Array(await (await c.convertToBlob({ type: 'image/jpeg', quality: 0.9 })).arrayBuffer());
+  },
+};
+
+// "Open in Folio": park the bundle and let the service worker open the reader.
+async function handoff(bytes, name) {
+  const id = await putHandoff(new Blob([bytes], { type: 'application/octet-stream' }), name);
+  const r = await toSw({ type: 'open-folio', id });
+  if (!r || !r.ok) throw new Error('Could not open Folio' + (r && r.error ? ': ' + r.error : ''));
+}
+
 // ── Jobs ──
 async function startExport(msg) {
   const ctx = { jobId: msg.jobId, tabId: msg.tabId, frameId: msg.frameId, origin: msg.origin };
@@ -134,6 +160,8 @@ async function startExport(msg) {
       onProgress: (pct, text) => emit({ type: 'progress', pct, text }, pct >= 100 ? null : 'progress'),
       loadPdfjs,
       toPng,
+      imageCodec,
+      handoff,
     });
     emit({ type: 'done', result: { ...result, relay: state.relay } });
   } catch (e) {
@@ -153,7 +181,11 @@ async function downloadOne(msg) {
     const res = await makeFetcher({ relay: !!msg.forceRelay }, ctx)(msg.item, { signal: ctrl.signal });
     const f = describeFile({ ...msg.item, classIndex: msg.item.classIndex || 0 }, res, new Map());
     if (f.type.kind === 'html') throw new PmError('login', 'Got a web page instead of the file - log in again?');
-    const r = await save(ctx, f.bytes, f.fileName, f.type.mime, '');
+    let bytes = f.bytes;
+    if (msg.dark && f.type.kind === 'pdf' && !f.encrypted) {
+      try { bytes = await darkenPdf(f.bytes, { codec: imageCodec, signal: ctrl.signal }); } catch { /* keep the original */ }
+    }
+    const r = await save(ctx, bytes, f.fileName, f.type.mime, '');
     emit({ type: 'done', result: { name: r.name } });
   } catch (e) {
     emit({ type: 'error', error: errMsg(e), code: e && (e.code || e.name) });
