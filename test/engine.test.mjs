@@ -67,7 +67,7 @@ test('PDF text: page titles from font size, body lines', async () => {
 });
 
 // Full pipeline with fake I/O over unit 1 of the fixture site.
-async function exportUnit1(outputs, flags = ['notes']) {
+async function exportUnit1(outputs, flags = ['notes'], extra = {}) {
   const files = UNITS[0].classes.flatMap((c, ci) => c.files.map((f) => ({ ...f, classIndex: ci, className: c.name, classId: c.id })));
   const items = files.map((f) => ({ uuid: f.uuid, url: '/x/' + f.uuid, title: f.text || f.cls, className: f.className, classIndex: f.classIndex }));
   const saved = {};
@@ -81,8 +81,9 @@ async function exportUnit1(outputs, flags = ['notes']) {
     onItem: (uuid, cls, text) => { states[uuid] = [cls, text]; },
     onProgress: () => {},
     loadPdfjs: async () => pdfjs,
+    handoff: extra.handoff,
   };
-  const r = await runExport({ base: 'OS - Unit 1', items, outputs, flags }, io);
+  const r = await runExport({ base: 'OS - Unit 1', items, outputs, flags, openFolio: !!extra.handoff }, io);
   return { r, saved, states };
 }
 
@@ -193,4 +194,14 @@ test('pipeline: dark mode flips every merged page exactly once, and the ZIP PDFs
   const pdfs = Object.keys(zip).filter((n) => n.endsWith('.pdf') && !/protected/i.test(n));
   assert.ok(pdfs.length >= 2);
   for (const n of pdfs) await check(zip[n], n);
+});
+
+test('pipeline: Open in Folio saves the .folio only when Folio does not collect it', async () => {
+  const sent = await exportUnit1(['folio'], ['notes'], { handoff: async () => {} });
+  assert.equal(sent.r.opened, true);
+  assert.equal(sent.saved['OS - Unit 1.folio'], undefined);
+  const missed = await exportUnit1(['folio'], ['notes'], { handoff: async () => { throw new Error('no answer'); } });
+  assert.equal(missed.r.opened, false);
+  assert.match(missed.r.note, /Import backup/);
+  assert.ok(missed.saved['OS - Unit 1.folio']);
 });

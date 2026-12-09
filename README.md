@@ -36,8 +36,10 @@ paste the folder path the command copied. Chrome does not let any script do this
 
 No terminal? Download
 [pesumate-plus.zip](https://github.com/RealAdhi/pesumate-plus/releases/latest/download/pesumate-plus.zip),
-unzip it and load that folder the same way. To update, run the command again and press the reload
-arrow on the extension's card.
+unzip it and load that folder the same way.
+
+**To update**, run the same command again, then press the reload arrow on the extension's card in
+`chrome://extensions` and refresh the course page. `git pull` or the command alone does not reload it.
 
 ## How you use it
 
@@ -68,8 +70,10 @@ PDF viewer. Switch it off to keep the originals.
 Shashank Keshava Murthy: bookmarks, notes, ink and reading progress across a whole unit.
 
 **Open in Folio** sends your selection to [Folio Web](https://youngcaptainkeos.github.io/Folio/) in a
-new tab. It is imported inside your browser; nothing is uploaded. Exporting the same unit again
-keeps your notes. For the Folio desktop app, tick **Folio (.folio)** and use **Import backup**.
+new tab. Folio collects it straight from the extension inside your browser; nothing is uploaded.
+Exporting the same unit again keeps your notes. If Folio does not pick it up, the `.folio` file is
+saved instead and you press **Import backup** in Folio. Same for the Folio desktop app: tick
+**Folio (.folio)**.
 
 <p align="center">
   <img src="docs/assets/folio.png" alt="A unit opened in Folio" width="880">
@@ -84,8 +88,12 @@ keeps your notes. For the Folio desktop app, tick **Folio (.folio)** and use **I
 | **Folio** | a `.folio` study bundle |
 | **Markdown, text, DOCX** | structured text for notes apps and LLMs |
 
-PowerPoint and Word files become simplified pages in the PDF and in Folio; the originals are in the
-ZIP. Dark mode applies to PDF output.
+Most PESU slides are already PDFs and come through exactly as designed. Real PowerPoint and Word
+files (often notes and question banks) become simplified pages in the PDF and in Folio: text, tables
+and pictures, with equations written on one line such as `x_i^2`. The originals are in the ZIP. A
+file attached twice appears once in the PDF and in Folio.
+
+A unit of 12 slide files takes about 15 seconds in dark mode. Dark mode applies to PDF output.
 
 ## Private by design
 

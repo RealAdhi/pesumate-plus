@@ -1,6 +1,6 @@
 {
   "name": "pesumate-plus",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "description": "Unofficial Chrome extension for PESU Academy: export a course unit as merged PDF, ZIP, Markdown, text or DOCX.",
   "license": "MIT",

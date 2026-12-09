@@ -308,7 +308,8 @@ export function createPanel(runner) {
       const lines = kinds.length ? ['Saved ' + kinds.join(' · ')] : [];
       if (result.problems && result.problems.length) lines.push(result.problems.length + ' file(s) need attention - see list');
       if (result.relay) lines.push('(files were fetched through the page - direct download was refused)');
-      if (result.opened) lines.unshift('Sent to Folio - look for the new tab');
+      if (result.opened) lines.unshift('Opened in Folio - see the new tab');
+      if (result.note) lines.unshift(result.note);
       if (result.saved.length) lines.push('in Downloads/PESUmate/' + base.replace(/[<>:"/\\|?*]/g, '_'));
       summary.textContent = lines.join('\n') || 'Nothing was saved';
       summary.hidden = false;

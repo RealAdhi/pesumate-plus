@@ -23,9 +23,9 @@ async function run(mode, use) {
   }
 }
 
-/** Only the newest bundle is kept. */
+/** Only the newest bundle is kept. The id is the one-time token Folio asks with. */
 export async function putHandoff(blob, name) {
-  const id = crypto.randomUUID();
+  const id = crypto.randomUUID().replaceAll('-', '');
   await run('readwrite', (store) => {
     store.clear();
     return store.put({ blob, name }, id);

@@ -150,11 +150,23 @@ const imageCodec = {
   },
 };
 
-// "Open in Folio": park the bundle and let the service worker open the reader.
+// "Open in Folio": park the bundle, open the reader, wait for it to say it has it.
+const waiting = new Map(); // token -> resolve(ok)
 async function handoff(bytes, name) {
   const id = await putHandoff(new Blob([bytes], { type: 'application/octet-stream' }), name);
-  const r = await toSw({ type: 'open-folio', id });
-  if (!r || !r.ok) throw new Error('Could not open Folio' + (r && r.error ? ': ' + r.error : ''));
+  let timer;
+  const reply = new Promise((resolve) => {
+    waiting.set(id, resolve);
+    timer = setTimeout(() => resolve(false), 60000);
+  });
+  try {
+    const r = await toSw({ type: 'open-folio', id });
+    if (!r || !r.ok) throw new Error('could not open a tab');
+    if (!(await reply)) throw new Error('Folio did not take the files');
+  } finally {
+    clearTimeout(timer);
+    waiting.delete(id);
+  }
 }
 
 // ── Jobs ──
@@ -212,6 +224,7 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (!msg) return false;
   if (msg.type === 'pm:relay-chunk') { onRelayChunk(msg); return false; }
   if (msg.target !== 'offscreen') return false;
+  if (msg.type === 'folio-result') { waiting.get(msg.token)?.(msg.ok); return false; }
   if (msg.type === 'pm:export') startExport(msg);
   else if (msg.type === 'pm:download-one') downloadOne(msg);
   else if (msg.type === 'pm:cancel') { const j = jobs.get(msg.jobId); if (j) j.ctrl.abort(); }

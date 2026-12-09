@@ -1,14 +1,13 @@
 # Roadmap
 
 ## Checked on the live site (2026-12-10)
-One course, Unit 1, Slides only: 12 files in 11 classes matched the page; all five outputs saved.
+- Software Engineering Unit 1: 12 slide files, all outputs, dark mode, Open in Folio
+- Machine Learning Unit 2: slides, notes, question bank, Q&A and references (13 PDF, 14 Word files)
 
 ## Not yet checked on the live site
-- PPTX and DOCX conversion on real course files
-- Notes, Assignments, Question bank, Q&A, References
-- Switching units and courses mid-scan, session expiry, very large units
-- `npm run e2e` since the panel redesign (the same flow was driven by hand in Edge)
-- Dark slides and Open in Folio on a PowerPoint-based course
+- A real `.pptx` file (both courses serve their slides as PDF)
+- Assignments, session expiry, switching courses mid-scan, very large units
+- `npm run e2e` since the panel redesign (the same flow is driven by hand in Edge)
 
 ## Known limits
 - Simplified PDF pages draw Latin text only; MD, TXT and DOCX keep every script

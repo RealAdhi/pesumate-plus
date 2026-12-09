@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.2
+- Open in Folio uses Folio's own PESUmate+ receiver (added by Shashank Keshava Murthy). Fixes the
+  failed-transfer message and the blocked "leave page" warning; the extension no longer runs on the
+  Folio site
+- If Folio does not collect the files, the `.folio` file is saved instead
+
 ## 2.1.1
 - Dark mode is many times faster: pictures encode instantly and each slide is converted once
 - Only the merged PDF is ticked by default
